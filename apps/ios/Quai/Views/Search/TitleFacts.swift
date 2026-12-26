@@ -4,14 +4,14 @@ import Foundation
 enum Rating {
     /// "★ 7.8", TMDB's average out of 10; nil while nobody voted.
     static func label(_ rating: Double?) -> String? {
-        rating.map { "★ " + String(format: "%.1f", $0) }
+        rating.map { "★ " + $0.formatted(.number.precision(.fractionLength(1))) }
     }
 }
 
 extension Components.Schemas.SearchResult {
     /// "Movie · 2021"
     var facts: String {
-        var parts = [kind == .movie ? "Movie" : "Series"]
+        var parts = [kind == .movie ? String(localized: "Movie") : String(localized: "Series")]
         if let year { parts.append(String(year)) }
         return parts.joined(separator: " · ")
     }
