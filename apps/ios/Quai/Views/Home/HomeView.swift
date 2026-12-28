@@ -306,12 +306,9 @@ struct HomeView: View {
             }
             // Once this iPhone's Home is read: the views it chose before each was a tile of its own.
             .task(id: connection.devicePreferences != nil) { keepShownAs() }
-            // A notification that names a screen, tapped.
+            // A notification or a Widget that names a screen, tapped.
             .navigationDestination(item: $taps.opened) { screen in
-                switch screen {
-                case .fixes: FixesView()
-                case .upcoming: UpcomingView()
-                }
+                screen.destination
             }
             // A Spotted notification, tapped: its Share's page.
             .sheet(item: $taps.share) { share in
