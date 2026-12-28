@@ -5174,6 +5174,16 @@
         }
       }
     },
+    "Every screen, without its tile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les écrans, sans leur tuile"
+          }
+        }
+      }
+    },
     "Every tile with each of its views, to add to a board: Upcoming as a list and as a calendar side by side, Storage as its last 7 days or as what fills it. Long-press a tile, then Add a Tile." : {
       "localizations" : {
         "fr" : {
@@ -9256,6 +9266,16 @@
         }
       }
     },
+    "Screens" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrans"
+          }
+        }
+      }
+    },
     "Seerr's lists" : {
       "localizations" : {
         "fr" : {
@@ -10466,6 +10486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L'espace libre du disque de médias le plus plein."
+          }
+        }
+      }
+    },
+    "The menu beside the Home's title opens Transfers, Storage, Trackers and the others, whatever tiles you keep." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le menu à côté du titre de l'accueil ouvre Transferts, Stockage, Trackers et les autres, quelles que soient vos tuiles."
           }
         }
       }
