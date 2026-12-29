@@ -2604,6 +2604,16 @@
         }
       }
     },
+    "A movie or an episode already on disk has Interactive search too, and its page says its file's name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un film ou un épisode déjà sur le disque a aussi Recherche interactive, et sa page donne le nom de son fichier."
+          }
+        }
+      }
+    },
     "A Seerr user" : {
       "localizations" : {
         "fr" : {
@@ -4310,6 +4320,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contrôler une activité Quai"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier"
           }
         }
       }
@@ -6110,12 +6130,12 @@
         }
       }
     },
-    "It also holds episodes that aren't missing." : {
+    "It also holds other episodes, which aren't missing." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il contient aussi des épisodes qui ne manquent pas."
+            "value" : "Il contient aussi d'autres épisodes, qui ne manquent pas."
           }
         }
       }
@@ -6126,6 +6146,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il répond"
+          }
+        }
+      }
+    },
+    "It replaces the file on disk." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle remplace le fichier sur le disque."
           }
         }
       }
@@ -8993,6 +9023,16 @@
         }
       }
     },
+    "Replace a file" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer un fichier"
+          }
+        }
+      }
+    },
     "Restart" : {
       "localizations" : {
         "fr" : {
@@ -10990,12 +11030,12 @@
         }
       }
     },
-    "They also hold episodes that aren't missing." : {
+    "They also hold other episodes, which aren't missing." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ils contiennent aussi des épisodes qui ne manquent pas."
+            "value" : "Ils contiennent aussi d'autres épisodes, qui ne manquent pas."
           }
         }
       }

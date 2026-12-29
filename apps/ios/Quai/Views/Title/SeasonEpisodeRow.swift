@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// One episode of an unfolded season: its number, its name, then its file (quality, size, the languages
+/// One episode of an unfolded season: its number, its name, then its file (quality, size, its name, the languages
 /// it is heard and read in, the subtitles it misses), or why it has none, with Search now and an interactive
-/// search for one missing.
+/// search for one missing, or the latter alone to replace its file.
 struct SeasonEpisodeRow: View {
     let episode: SeasonEpisode
     /// Its season's, with Bazarr's; nil when they weren't read.
@@ -62,7 +62,14 @@ struct SeasonEpisodeRow: View {
                 if let file = episode.file {
                     Text([file.quality, Format.bytes(file.sizeBytes)].compactMap(\.self).joined(separator: " · "))
                         .foregroundStyle(Palette.secondaryText)
+                    if let name = file.name {
+                        Text(name.breakingAfterDots)
+                            .foregroundStyle(Palette.tertiaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(name)
+                    }
                     languages(file)
+                    if grabbed { Text("Grabbed").foregroundStyle(Palette.ok) }
                 } else if grabbed, status == .missing {
                     Text("Grabbed").foregroundStyle(Palette.ok)
                 } else {
