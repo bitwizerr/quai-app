@@ -26,6 +26,7 @@ export const appReadsHeader = "x-quai-reads"
  * Spotarr (`spotarr`), among the services. The Library's pull (`libraryPull`): not something read, but
  * an app that says it asks `read=now` when its Library is pulled; one from before can't. The Usenet download clients (`usenetClients`): SABnzbd and NZBGet,
  * added after rTorrent. A service's container (`restart`), on its state: an app from before reads a state's fields strictly too.
+ * The machine's temperature (`machineTemperature`), in the Machine tile's answer.
  */
 export const appReads = {
   downloadClients: "downloadClients",
@@ -40,6 +41,7 @@ export const appReads = {
   spotarr: "spotarr",
   libraryPull: "libraryPull",
   usenetClients: "usenetClients",
+  machineTemperature: "machineTemperature",
   restart: "restart"
 } as const
 

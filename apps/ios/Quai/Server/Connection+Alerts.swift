@@ -9,18 +9,17 @@ extension Connection {
     }
 
     /// The Transfers tile's read, every few seconds while the Home follows it: a failure keeps what
-    /// was shown, and stops the tile's dot.
+    /// was shown, and stops the tile's dot. One the Home left before its answer says nothing: the dot stays as it was.
     func loadTransfers() async {
         guard let read = try? await requiredClient().getTransfers().ok.body.json else {
-            transfersAnswered = false
+            if !Task.isCancelled { transfersAnswered = false }
             return
         }
         transfers = read
         transfersAnswered = true
     }
 
-    /// The Machine tile's read, as `loadTransfers`. One the Home left before its answer (it can take a second) says
-    /// nothing of the machine: the dot stays as it was.
+    /// The Machine tile's read, as `loadTransfers`. Its answer can take a second.
     func loadMachine() async {
         guard let read = try? await requiredClient().getMachine().ok.body.json else {
             if !Task.isCancelled { machineAnswered = false }
@@ -28,6 +27,14 @@ extension Connection {
         }
         machine = read
         machineAnswered = true
+    }
+
+    /// The read of each tile the Home follows, for `HomeFollow.each` to ask together.
+    func reads(of tiles: FollowedTiles) -> [@MainActor @Sendable () async -> Void] {
+        var reads: [@MainActor @Sendable () async -> Void] = []
+        if tiles.transfers { reads.append { await self.loadTransfers() } }
+        if tiles.machine { reads.append { await self.loadMachine() } }
+        return reads
     }
 
     /// Whether this Quai Home has the machine's read: from before, it isn't asked.

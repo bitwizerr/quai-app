@@ -64,13 +64,45 @@ struct HomeFollow: Equatable {
 
     var follows: Bool { tab == .home && active && shown && !hidden }
 
-    /// Reads now, then every period, until its task is cancelled.
-    @MainActor static func each(_ read: @MainActor () async -> Void) async {
-        while !Task.isCancelled {
-            await read()
-            try? await Task.sleep(for: period)
+    /// Asks every read at the same time, now then every period, until its task is cancelled. The period starts once
+    /// they have answered (sooner, Quai Home would give the answer it still keeps), or once `patience` is over: a
+    /// download client that hangs doesn't hold the machine's read, and its own isn't asked again meanwhile.
+    @MainActor static func each(
+        _ reads: [@MainActor @Sendable () async -> Void], every period: Duration = period, patience: Duration = .seconds(2)
+    ) async {
+        let onTheirWay = ReadsOnTheirWay()
+        await withDiscardingTaskGroup { group in
+            while !Task.isCancelled {
+                for (place, read) in reads.enumerated() where onTheirWay.places.insert(place).inserted {
+                    group.addTask { await onTheirWay.answer(read, at: place) }
+                }
+                let asked = ContinuousClock.now
+                while !onTheirWay.places.isEmpty, !Task.isCancelled, ContinuousClock.now - asked < patience {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                try? await Task.sleep(for: period)
+            }
         }
     }
+}
+
+/// The reads of `HomeFollow.each` not answered yet, by their place among them.
+@MainActor private final class ReadsOnTheirWay {
+    var places: Set<Int> = []
+
+    func answer(_ read: @MainActor @Sendable () async -> Void, at place: Int) async {
+        await read()
+        places.remove(place)
+    }
+}
+
+/// Which of the tiles showing speeds the Home follows now. One task reads them, on one clock: with a clock each they
+/// would drift apart, and the same download would show on one and not yet on the other.
+struct FollowedTiles: Equatable {
+    let transfers: Bool
+    let machine: Bool
+
+    var isEmpty: Bool { !transfers && !machine }
 }
 
 /// The Home tab: what needs you (to fix, requests, alerts) as counts under the title, the VPN while
@@ -137,7 +169,7 @@ struct HomeView: View {
     /// A tile for each Seerr list of the home, in Seerr's order.
     private var seerrTiles: [HomeTile] { (connection.seerrLists?.items ?? []).map { .seerrList($0.id) } }
 
-    private var follow: HomeFollow {
+    private var transfersFollow: HomeFollow {
         HomeFollow(tab: tab, active: scenePhase == .active, shown: isShown, hidden: !HomeTile.transfers.views.contains(where: layout.isOn))
     }
 
@@ -148,6 +180,8 @@ struct HomeView: View {
             hidden: !layout.isOn(.machine) && !(showsGallery && connection.readsMachine)
         )
     }
+
+    private var followedTiles: FollowedTiles { FollowedTiles(transfers: transfersFollow.follows, machine: machineFollow.follows) }
 
     /// Whether the Home follows its Spotted tile: as Transfers', and only while an Identification is on its way.
     private var spottedFollow: HomeFollow {
@@ -342,14 +376,11 @@ struct HomeView: View {
                 guard spottedFollow.follows else { return }
                 await SpottedFollow.each { await connection.loadSpotted() }
             }
-            // The Transfers tile is followed: read again every few seconds, only while it can be seen.
-            .task(id: follow) {
-                guard follow.follows else { return }
-                await HomeFollow.each { await connection.loadTransfers() }
-            }
-            .task(id: machineFollow) {
-                guard machineFollow.follows else { return }
-                await HomeFollow.each { await connection.loadMachine() }
+            // The Transfers and the Machine tiles are followed: read again every few seconds, only while they can be seen.
+            .task(id: followedTiles) {
+                let tiles = followedTiles
+                guard !tiles.isEmpty else { return }
+                await HomeFollow.each(connection.reads(of: tiles))
             }
         }
     }
@@ -581,9 +612,12 @@ struct HomeView: View {
 
     private func cell(_ tile: HomeTile) -> some View {
         let size = layout.size(of: tile)
+        let choices = choices(of: tile)
         return HomeTileCell(
             tile: tile, name: name(tile), size: size, sizes: tile.sizes.filter(keeps), editing: editing, edit: edit,
-            views: menuViews(of: tile), viewName: name, boardMoves: boardMoves(tile)
+            views: menuViews(of: tile), viewName: name,
+            choices: choices, shownChoices: Set(choices.map(\.id).chosen(without: notShown(on: tile), by: \.self)),
+            boardMoves: boardMoves(tile)
         ) {
             content(tile, size: size)
                 .matchedTransitionSource(id: tile, in: zoom) {
@@ -591,6 +625,21 @@ struct HomeView: View {
                 }
         }
     }
+
+    /// What a tile's menu offers to show or not: the machine's measures, the trackers. None with a Quai Home that wouldn't keep it.
+    private func choices(of tile: HomeTile) -> [TileChoice] {
+        guard connection.keepsTileChoices else { return [] }
+        return switch tile.kind {
+        case .machine: connection.machine.flatMap(MachineReading.init)?.measures.map { TileChoice(id: $0.rawValue, name: $0.name) } ?? []
+        case .trackers: connection.trackersTile?.tileChoices(trackersShownAs(tile)) ?? []
+        default: []
+        }
+    }
+
+    /// What this iPhone took off a tile, by name.
+    private func notShown(on tile: HomeTile) -> Set<String> { layout.notShown[tile] ?? [] }
+
+    private func trackersShownAs(_ tile: HomeTile) -> TrackersShownAs { tile == .trackersRatio ? .ratio : .downloads }
 
     /// What a tile is called: its Seerr list's name, its view's, or its kind's.
     private func name(_ tile: HomeTile) -> String {
@@ -823,8 +872,11 @@ struct HomeView: View {
 
     @ViewBuilder private func machineTile(small: Bool) -> some View {
         if let machine = connection.machine, let reading = MachineReading(machine) {
-            MachineTile(reading: reading, follows: connection.machineAnswered, small: small, day: MachineDay(machine.hours))
-                .accessibilityIdentifier("machine-tile")
+            MachineTile(
+                reading: reading, measures: reading.measures.chosen(without: notShown(on: .machine), by: \.rawValue),
+                follows: connection.machineAnswered, small: small, day: MachineDay(machine.hours)
+            )
+            .accessibilityIdentifier("machine-tile")
         }
     }
 
@@ -893,8 +945,9 @@ struct HomeView: View {
 
     @ViewBuilder private func trackersTile(_ tile: HomeTile, small: Bool) -> some View {
         if let trackers = connection.trackersTile {
+            let shownAs = trackersShownAs(tile)
             opening(tile) { TrackersView() } label: {
-                TrackersTile(trackers: trackers, small: small, shownAs: tile == .trackersRatio ? .ratio : .downloads)
+                TrackersTile(trackers: trackers.onTile(shownAs, without: notShown(on: tile)), small: small, shownAs: shownAs)
             }
             .accessibilityIdentifier("trackers-tile")
         }
@@ -906,12 +959,9 @@ struct HomeView: View {
         case .start: editing = true
         case .done: editing = false
         case .reset: save(.standard)
-        case let .size(tile, size): save(layout.sizing(tile, size))
-        case let .hide(tile): save(layout.hiding(tile))
         case .gallery: showsGallery = true
         case let .add(tile, size): save(layout.adding(tile, size: size, toBoard: boardOnScreen ?? 0))
-        case let .showAs(tile, view): save(layout.replacing(tile, with: view))
-        case let .move(tile, target): save(layout.moving(tile, to: target))
+        case .size, .hide, .showAs, .toggle, .move: save(layout.edited(change))
         case let .moveToBoard(tile, board):
             followed = tile
             save(layout.moving(tile, toBoard: board))

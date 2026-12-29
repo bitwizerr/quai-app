@@ -43,6 +43,7 @@ describe("what the app says it reads", () => {
       flowFollows: false,
       spotarr: false,
       usenetClients: false,
+      machineTemperature: false,
       restart: false
     })
     expect(current).toEqual({
@@ -57,6 +58,7 @@ describe("what the app says it reads", () => {
       flowFollows: false,
       spotarr: false,
       usenetClients: false,
+      machineTemperature: false,
       restart: false
     })
     expect(appReadsOf(" other , downloadClients ")).toEqual({
@@ -71,6 +73,7 @@ describe("what the app says it reads", () => {
       flowFollows: false,
       spotarr: false,
       usenetClients: false,
+      machineTemperature: false,
       restart: false
     })
     expect(appReadsOf("")).toEqual({
@@ -85,6 +88,7 @@ describe("what the app says it reads", () => {
       flowFollows: false,
       spotarr: false,
       usenetClients: false,
+      machineTemperature: false,
       restart: false
     })
     expect(appReadsOf("downloadclients")).toEqual({
@@ -99,6 +103,7 @@ describe("what the app says it reads", () => {
       flowFollows: false,
       spotarr: false,
       usenetClients: false,
+      machineTemperature: false,
       restart: false
     })
     expect(appReadsOf("downloadClients,mediaServers")).toEqual({
@@ -113,6 +118,7 @@ describe("what the app says it reads", () => {
       flowFollows: false,
       spotarr: false,
       usenetClients: false,
+      machineTemperature: false,
       restart: false
     })
   })
@@ -221,6 +227,7 @@ describe("what the app says it reads", () => {
       flowFollows: false,
       spotarr: false,
       usenetClients: false,
+      machineTemperature: false,
       restart: false
     })
     expect(appReadsOf("vpn")).toEqual({
@@ -235,6 +242,7 @@ describe("what the app says it reads", () => {
       flowFollows: false,
       spotarr: false,
       usenetClients: false,
+      machineTemperature: false,
       restart: false
     })
     expect(["gluetun", "qbittorrent", "radarr"].filter(readable(before))).toEqual(["qbittorrent", "radarr"])
@@ -370,6 +378,7 @@ describe("what the app says it reads", () => {
       flowFollows: false,
       spotarr: false,
       usenetClients: false,
+      machineTemperature: false,
       restart: false
     })
     expect(["bazarr", "gluetun", "radarr"].filter(readable(readsVpn))).toEqual(["gluetun", "radarr"])
