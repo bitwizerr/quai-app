@@ -5464,6 +5464,16 @@
         }
       }
     },
+    "Filter the titles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrer les titres"
+          }
+        }
+      }
+    },
     "Finds a movie or a series in Seerr, to request it." : {
       "localizations" : {
         "fr" : {
@@ -7115,6 +7125,22 @@
         }
       }
     },
+    "Newest.titles" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newest"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus récents"
+          }
+        }
+      }
+    },
     "Next episode" : {
       "localizations" : {
         "fr" : {
@@ -7377,6 +7403,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun titre ne passe ces filtres."
+          }
+        }
+      }
+    },
+    "No title has enough votes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun titre n'a assez de votes."
           }
         }
       }
@@ -7803,6 +7839,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rien pour ces filtres"
+          }
+        }
+      }
+    },
+    "Nothing to sort" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à trier"
           }
         }
       }
@@ -8757,6 +8803,16 @@
         }
       }
     },
+    "Popularity" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popularité"
+          }
+        }
+      }
+    },
     "Posters" : {
       "localizations" : {
         "fr" : {
@@ -9246,6 +9302,16 @@
         }
       }
     },
+    "Release date" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date de sortie"
+          }
+        }
+      }
+    },
     "Releases" : {
       "localizations" : {
         "fr" : {
@@ -9512,6 +9578,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les listes Seerr"
+          }
+        }
+      }
+    },
+    "Netflix, A24, Trending: each list, studio and network by rating or release date, by genre, or without what you have." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Netflix, A24, Tendances : chaque liste, studio et chaîne par note ou date de sortie, par genre, ou sans ce que vous avez déjà."
+          }
+        }
+      }
+    },
+    "Sort and filter Seerr's lists" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trier et filtrer les listes de Seerr"
+          }
+        }
+      }
+    },
+    "Seerr's order" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordre de Seerr"
           }
         }
       }
