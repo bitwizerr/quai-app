@@ -101,6 +101,31 @@ struct LibraryQueryTests {
         #expect(LibraryIndex.letters(of: []).isEmpty)
     }
 
+    @Test @MainActor func eachKindCountsTheTitlesItWouldShow() throws {
+        let titles = try library()
+        let shown = LibraryShown()
+        #expect(shown.counts(of: titles, filter: .all, search: "") == [.all: 4, .movies: 3, .series: 1])
+        let onDisk = shown.counts(of: titles, filter: .onDisk, search: "")
+        for kind in KindFilter.allCases {
+            let query = LibraryShown.Query(items: titles, scope: kind, filter: .onDisk, sort: .title, search: "")
+            #expect(onDisk[kind] == shown.titles(query).count)
+        }
+        #expect(shown.counts(of: titles, filter: .onDisk, search: "ame") == [.all: 1, .movies: 1, .series: 0])
+    }
+
+    @Test @MainActor func noKindHasACountUntilTheLibraryIsRead() {
+        let shown = LibraryShown()
+        #expect(shown.counts(of: nil, filter: .all, search: "").isEmpty)
+        // Read, and empty: that is a 0.
+        #expect(shown.counts(of: [], filter: .all, search: "") == [.all: 0, .movies: 0, .series: 0])
+    }
+
+    @Test func aKindSaysItsCountOnceKnown() {
+        #expect(KindFilter.movies.segment(count: 12) == "Movies (12)")
+        #expect(KindFilter.series.segment(count: 0) == "Series (0)")
+        #expect(KindFilter.all.segment(count: nil) == "All")
+    }
+
     @Test @MainActor func theShownTitlesFollowEachChange() throws {
         let titles = try library()
         let shown = LibraryShown()

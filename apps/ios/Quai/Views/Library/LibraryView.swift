@@ -33,6 +33,9 @@ struct LibraryView: View {
     private var shown: [LibraryItem] {
         memo.titles(.init(items: connection.library?.items ?? [], scope: scope, filter: filter, sort: sort, search: search))
     }
+    private var counts: [KindFilter: Int] {
+        memo.counts(of: connection.library?.items, filter: filter, search: search)
+    }
     private var indexed: Bool { sort == .title && shown.count > 12 }
 
     var body: some View {
@@ -42,7 +45,7 @@ struct LibraryView: View {
                     TabHeader(eyebrow: summary, title: String(localized: "Library"))
                 } content: {
                     controls
-                    KindPicker(selection: $scope)
+                    KindPicker(selection: $scope, counts: counts)
                     if filter != .all { activeFilter }
                     if let error = connection.failure(of: \.library) {
                         MessageTile.failure(String(localized: "Can't load the library"), error)
