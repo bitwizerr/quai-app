@@ -48,6 +48,20 @@ struct TextSizeTests {
         #expect(height(long, at: .accessibility2) > height(short, at: .accessibility2))
     }
 
+    @Test func howAStreamIsSentGoesUnderItsFormatsOnlyWhenBothDoNotFit() {
+        func row(_ stream: Components.Schemas.PlaybackStream) -> PlaybackStreamRow {
+            PlaybackStreamRow(name: "Video", systemImage: "film", stream: stream)
+        }
+        let short = row(.init(file: "HEVC", method: .directPlay))
+        let long = row(.init(file: "4K · HEVC · Dolby Vision", method: .directPlay))
+        #expect(height(long, at: .large) == height(short, at: .large))
+        #expect(height(long, at: .accessibility2) > height(short, at: .accessibility2))
+        let converted = row(.init(file: "4K · HEVC · Dolby Vision", sent: "720p · H.264", method: .transcode))
+        // A card's room on an iPhone, then too little.
+        #expect(height(converted, at: .large, width: 330) == height(short, at: .large, width: 330))
+        #expect(height(converted, at: .large, width: 220) > height(short, at: .large, width: 220))
+    }
+
     @Test func aCardsButtonsStackOnlyAtTheAccessibilitySizes() {
         let one = ButtonRow { Button("Keep") {}.buttonStyle(FixButtonStyle()) }
         let two = ButtonRow {

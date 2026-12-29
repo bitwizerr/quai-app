@@ -7,28 +7,17 @@ struct Today {
     var downloading: [RunningActivity] = []
     /// Titles on their way: searched for, or importing.
     var requested: [RunningActivity] = []
-    /// Titles that reached their last step: ready to watch.
-    var ready: [RunningActivity] = []
-    var playing: [RunningActivity] = []
-
-    var isEmpty: Bool {
-        downloading.isEmpty && requested.isEmpty && ready.isEmpty && playing.isEmpty
-    }
 
     /// `subjects`: what each flow follows, by flow id; a flow left out is read as media.
     init(_ activities: [RunningActivity], subjects: [String: Components.Schemas.FlowSubject]) {
         for activity in activities {
-            let done = activity.content.tone == .done
             switch subjects[activity.attributes.flowId] ?? .media {
-            case .playback:
-                if !done { playing.append(activity) }
-            case .request:
-                // Requests have their own tile, read when the screen opens.
+            case .playback, .request:
+                // What plays is read by itself (`Connection.playbacks`); requests have their own tile.
                 break
             case .media:
-                if done {
-                    ready.append(activity)
-                } else if activity.content.progress != nil {
+                if activity.content.tone == .done { continue }
+                if activity.content.progress != nil {
                     downloading.append(activity)
                 } else {
                     requested.append(activity)

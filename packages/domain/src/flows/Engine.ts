@@ -1,4 +1,12 @@
-import { type Flow, type FlowStep, followsPlayer, followsViewer, isDataEvent, type PlayedTitle } from "@quai/api"
+import {
+  type Flow,
+  type FlowStep,
+  followsPlayer,
+  followsViewer,
+  isDataEvent,
+  type PlaybackAction,
+  type PlayedTitle
+} from "@quai/api"
 import {
   type FlowEvent,
   type MediaLookup,
@@ -58,6 +66,8 @@ export interface PlaybackOf {
   /** The title it is of, once the server said by which ids. */
   readonly title?: PlayedTitle
   readonly runtimeMs?: number
+  /** The buttons its player takes; absent when its server doesn't say: all of them. */
+  readonly controls?: ReadonlyArray<PlaybackAction>
 }
 
 /** A flow as the engine runs it: one iPhone's, by its owned id. */
@@ -99,7 +109,8 @@ const playbackOf = (subject: Subject): PlaybackOf | undefined =>
     player: subject.player,
     ...(subject.viewer === undefined ? {} : { viewer: subject.viewer }),
     ...(subject.of === undefined ? {} : { title: subject.of }),
-    ...(subject.runtimeMs === undefined ? {} : { runtimeMs: subject.runtimeMs })
+    ...(subject.runtimeMs === undefined ? {} : { runtimeMs: subject.runtimeMs }),
+    ...(subject.controls === undefined ? {} : { controls: subject.controls })
   }
 
 /** Whether a flow follows a playback: its filter follows its viewer and its player. */

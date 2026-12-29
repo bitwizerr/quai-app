@@ -1,4 +1,6 @@
 import {
+  actionSubject,
+  type ActionType,
   type ActivityAttributes,
   type ActivityContent,
   type Flow,
@@ -8,8 +10,14 @@ import {
   stepShows
 } from "@quai/api"
 import type { Activity, Push } from "./Engine.ts"
-import type { Values } from "./Events.ts"
+import { takesButton, type Values } from "./Events.ts"
 import { ownId } from "./Owned.ts"
+
+/** A step's buttons, but a playback's that its player doesn't take. */
+export const buttonsOf = (step: FlowStep, activity: Activity): ReadonlyArray<ActionType> =>
+  (step.actions ?? []).filter((action) =>
+    actionSubject(action) !== "playback" || takesButton(activity.playback?.controls, action)
+  )
 
 export const attributesFor = (flow: Flow, activity: Activity): ActivityAttributes => ({
   key: activity.key,
@@ -17,12 +25,10 @@ export const attributesFor = (flow: Flow, activity: Activity): ActivityAttribute
   title: activity.title,
   color: flow.color,
   icon: flow.icon,
-  steps: flow.steps.map((step) => ({
-    id: step.id,
-    label: step.label,
-    icon: step.icon,
-    ...(step.actions !== undefined && step.actions.length > 0 ? { actions: step.actions } : {})
-  }))
+  steps: flow.steps.map((step) => {
+    const actions = buttonsOf(step, activity)
+    return { id: step.id, label: step.label, icon: step.icon, ...(actions.length > 0 ? { actions } : {}) }
+  })
 })
 
 const seconds = (ms: number) => Math.floor(ms / 1000)
@@ -72,6 +78,7 @@ export const contentFor = (flow: Flow, activity: Activity): ActivityContent | nu
 /**
  * What a playback's activity says beyond its Live Activity: where it plays, who plays it, the title
  * it is of and how far in it is, whatever its flow's step shows. Nothing for any other activity.
+ * Temporary (docs/temporary-code.md): all but its player, for an app that doesn't read the playbacks.
  */
 export const playbackFor = (activity: Activity): Playback | undefined => {
   const playback = activity.playback

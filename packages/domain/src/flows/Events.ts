@@ -1,4 +1,4 @@
-import type { EventType, JournalMetadatum, PlayedTitle, TitleKind } from "@quai/api"
+import type { ActionType, EventType, JournalMetadatum, PlaybackAction, PlayedTitle, TitleKind } from "@quai/api"
 
 /**
  * How to find a title in the media server: set by the service that imported it, read by the one
@@ -63,6 +63,10 @@ export const narrowsLookup = (current: MediaLookup | null, incoming: MediaLookup
     incoming.episodes.every((episode) => known.has(episodeKey(episode)))
 }
 
+/** Whether a playback's player takes a button: any, when its media server doesn't say which. */
+export const takesButton = (controls: ReadonlyArray<PlaybackAction> | undefined, action: ActionType) =>
+  controls === undefined || controls.some((taken) => taken === action)
+
 /**
  * What one activity follows. `key` is unique per subject: `movie:tmdb:1`, `playback:<session>:<item>`
  * (Plex's: `playback:plex:<session>:<item>`, Silo's: `playback:silo:<session>:<item>`), `request:12`.
@@ -86,6 +90,8 @@ export type Subject =
     /** The title it is of, once the server said by which ids. */
     readonly of?: PlayedTitle
     readonly runtimeMs?: number
+    /** The buttons its player takes; absent when its server doesn't say: all of them. */
+    readonly controls?: ReadonlyArray<PlaybackAction>
   }
   | {
     readonly kind: "request"

@@ -1,7 +1,7 @@
-import { say } from "@quai/api"
+import { type PlaybackAction, type PlayMethod, say } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
 import type { MediaLookup } from "../flows/Events.ts"
-import type { HomeReads, Read } from "../home/HomeReads.ts"
+import { type HomeReads, movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import { readAs } from "./Integration.ts"
 import {
   type EpisodeOnServer,
@@ -17,6 +17,7 @@ import {
   Viewers,
   type Watched
 } from "./mediaServer.ts"
+import { audioName, isOn, readLeniently, resolutionName, streamOf, streamsOf, textOf, videoName } from "./streams.ts"
 
 // Plex Media Server's API (developer.plex.tv/pms): JSON when asked for it (Quai Home does), every
 // answer a `MediaContainer`, whose `Metadata` is left out when it holds nothing.
@@ -50,11 +51,111 @@ const SessionItem = Schema.Struct({
     title: Schema.optional(Schema.NullOr(Schema.String)),
     machineIdentifier: Schema.optional(Schema.NullOr(Schema.String)),
     /** `playing`, `paused` or `buffering`. */
-    state: Schema.optional(Schema.NullOr(Schema.String))
+    state: Schema.optional(Schema.NullOr(Schema.String)),
+    /** The app, as it names itself: "Plex for Apple TV". */
+    product: Schema.optional(Schema.Unknown)
   })),
+  /** Read apart (`MediaPlayed`, `Transcoding`): what they lack never costs the playback. */
+  Media: Schema.optional(Schema.Unknown),
+  TranscodeSession: Schema.optional(Schema.Unknown),
   Session: Schema.optional(Schema.Struct({ id: Schema.optional(Schema.NullOr(Id)) }))
 })
 export const Sessions = container(SessionItem)
+
+const Unread = Schema.optional(Schema.Unknown)
+const MediaPlayed = Schema.Array(Schema.Struct({
+  id: Schema.optional(Id),
+  selected: Unread,
+  width: Unread,
+  height: Unread,
+  videoResolution: Unread,
+  videoCodec: Unread,
+  audioCodec: Unread,
+  audioChannels: Unread,
+  Part: Schema.optional(Schema.Array(Schema.Struct({
+    selected: Unread,
+    decision: Unread,
+    Stream: Schema.optional(Schema.Array(Schema.Struct({
+      /** 1 a video, 2 an audio, 3 subtitles. */
+      streamType: Unread,
+      selected: Unread,
+      decision: Unread,
+      colorTrc: Unread,
+      DOVIPresent: Unread
+    })))
+  })))
+}))
+type MediaPlayed = (typeof MediaPlayed.Type)[number]
+const mediaPlayed = readLeniently(MediaPlayed)
+
+const transcoding = readLeniently(Schema.Struct({
+  videoDecision: Unread,
+  audioDecision: Unread,
+  sourceVideoCodec: Unread,
+  sourceAudioCodec: Unread
+}))
+
+/** The one played among several (versions, parts, tracks): the one marked so, else the first. */
+const played = <A extends { readonly selected?: unknown }>(all: ReadonlyArray<A> | undefined): A | undefined =>
+  all?.find((one) => isOn(one.selected)) ?? all?.[0]
+
+const trackOf = (media: MediaPlayed, type: 1 | 2) =>
+  played(played(media.Part)?.Stream?.filter((stream) => Number(stream.streamType) === type))
+
+/** Its HDR, by what ffmpeg names its transfer: PQ is HDR10, whatever its metadata adds. */
+const rangeOf = (media: MediaPlayed): string | undefined => {
+  const video = trackOf(media, 1)
+  if (isOn(video?.DOVIPresent)) return "Dolby Vision"
+  return video?.colorTrc === "smpte2084" ? "HDR10" : video?.colorTrc === "arib-std-b67" ? "HLG" : undefined
+}
+
+const videoOf = (media: MediaPlayed) =>
+  videoName({
+    resolution: resolutionName({ width: media.width, height: media.height, named: media.videoResolution }),
+    codec: media.videoCodec,
+    range: rangeOf(media)
+  })
+const audioOf = (media: MediaPlayed) => audioName({ codec: media.audioCodec, channels: media.audioChannels })
+
+const methods: Readonly<Record<string, PlayMethod>> = {
+  directplay: "directPlay",
+  copy: "directStream",
+  transcode: "transcode"
+}
+
+/**
+ * What a session plays and how it is sent. Transcoding, its media is what the player is sent: of the
+ * file it says the codecs alone, until `withFiles` reads it. A song has no video.
+ */
+const streamsPlayed = (item: typeof SessionItem.Type) => {
+  const media = played(mediaPlayed(item.Media))
+  if (media === undefined) return {}
+  const session = transcoding(item.TranscodeSession)
+  const part = played(media.Part)
+  const methodOf = (type: 1 | 2, decision: unknown): PlayMethod =>
+    methods[textOf(decision) ?? textOf(trackOf(media, type)?.decision) ?? textOf(part?.decision) ?? ""] ?? "directPlay"
+  const hasVideo = textOf(media.videoCodec) !== undefined || trackOf(media, 1) !== undefined
+  const [video, audio] = [methodOf(1, session?.videoDecision), methodOf(2, session?.audioDecision)]
+  return {
+    ...streamsOf({
+      video: hasVideo
+        ? streamOf({
+          method: video,
+          file: video === "transcode" ? videoName({ codec: session?.sourceVideoCodec }) : videoOf(media),
+          sent: videoOf(media)
+        })
+        : undefined,
+      audio: streamOf({
+        method: audio,
+        file: audio === "transcode" ? audioName({ codec: session?.sourceAudioCodec }) : audioOf(media),
+        sent: audioOf(media)
+      })
+    }),
+    ...((video === "transcode" || audio === "transcode") && item.ratingKey !== undefined
+      ? { file: { item: String(item.ratingKey), ...(media.id === undefined ? {} : { media: String(media.id) }) } }
+      : {})
+  }
+}
 
 /** The player's machine identifier, which `control` addresses: Plex's remote control needs it. */
 const remoteOf = (item: typeof SessionItem.Type) => ({
@@ -81,6 +182,8 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
     const runtime = item.duration
     const position = item.viewOffset ?? 0
     const of = playingOf(item)
+    // "Plex for Apple TV" is "Apple TV" on a Plex playback: its whole name doesn't fit beside its player's.
+    const app = textOf(textOf(item.Player?.product)?.replace(/^Plex for /, ""))
     return [{
       // `plex` names the server: a Jellyfin session never does.
       key: `playback:plex:${session}:${item.ratingKey}`,
@@ -92,7 +195,9 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
       runtimeMs: runtime === undefined ? null : runtime,
       remote: remoteOf(item),
       ...(item.User?.title ? { viewer: item.User.title } : {}),
-      ...(of === undefined ? {} : { of })
+      ...(of === undefined ? {} : { of }),
+      ...(app === undefined ? {} : { app }),
+      ...streamsPlayed(item)
     }]
   })
 
@@ -100,7 +205,102 @@ export const playingFrom = (sessions: typeof Sessions.Type): ReadonlyArray<Playi
 export const playingRead: Read<ReadonlyArray<Playing>> = {
   service: "plex",
   path: "/status/sessions",
-  schema: readAs(Sessions, PlayingNow, playingFrom)
+  schema: readAs(Sessions, PlayingNow, playingFrom),
+  keptMs: movingAnswerKeptMs
+}
+
+const Client = Schema.Struct({
+  machineIdentifier: Schema.optional(Schema.NullOr(Schema.String)),
+  /** "timeline,playback,navigation": left out by some. */
+  protocolCapabilities: Schema.optional(Schema.NullOr(Schema.String))
+})
+export const Clients = Schema.Struct({
+  MediaContainer: Schema.Struct({
+    size: Schema.optional(Schema.Number),
+    Server: Schema.optional(Schema.Array(Client))
+  })
+}).check(Schema.makeFilter(({ MediaContainer: { Server, size } }) => Server !== undefined || size === 0))
+
+/** The players Plex passes a command to, by their machine identifiers. */
+export const controllableOf = (clients: typeof Clients.Type): ReadonlyArray<string> =>
+  (clients.MediaContainer.Server ?? []).flatMap((client) =>
+    client.machineIdentifier && (client.protocolCapabilities ?? "playback").split(",").includes("playback")
+      ? [client.machineIdentifier]
+      : []
+  )
+
+/** The players that advertise themselves to the server: it answers 404 to a command for any other. */
+export const clientsRead: Read<ReadonlyArray<string>> = {
+  service: "plex",
+  path: "/clients",
+  schema: readAs(Clients, Players, controllableOf),
+  tolerated: true,
+  // As the sessions they go with: an app opened a moment ago advertises itself since.
+  keptMs: movingAnswerKeptMs
+}
+
+const Files = container(Schema.Struct({ ratingKey: Id, Media: Schema.optional(Schema.Unknown) }))
+
+/** These items as the library has them: the files a transcoding session no longer describes. */
+export const filesRead = (items: ReadonlyArray<string>): Read<typeof Files.Type> => ({
+  service: "plex",
+  path: `/library/metadata/${[...new Set(items)].sort().join(",")}`,
+  schema: Files,
+  tolerated: true
+})
+
+/** The streams a playback transcodes, said by its file as the library has it. */
+const withFile = (playing: Playing, files: typeof Files.Type): Playing => {
+  const { audio, file, video } = playing
+  if (file === undefined) return playing
+  const versions = mediaPlayed(
+    files.MediaContainer.Metadata?.find((item) => String(item.ratingKey) === file.item)?.Media
+  )
+  const media = versions?.find((version) => String(version.id) === file.media) ?? versions?.[0]
+  if (media === undefined) return playing
+  const [videoFile, audioFile] = [videoOf(media), audioOf(media)]
+  return {
+    ...playing,
+    ...(video?.method === "transcode" && videoFile !== undefined ? { video: { ...video, file: videoFile } } : {}),
+    ...(audio?.method === "transcode" && audioFile !== undefined ? { audio: { ...audio, file: audioFile } } : {})
+  }
+}
+
+/**
+ * The buttons a playback's player takes. Play / Pause: a player Plex can command (`clients`; when it
+ * didn't say which, any). Stop: any whose app gave its session an id. Without one, Plex makes the id up
+ * from the app's token (`token=…`): ending that session takes it off Plex, and the app plays on.
+ */
+const controlsOf = (
+  playing: Playing,
+  clients: Option.Option<ReadonlyArray<string>>
+): ReadonlyArray<PlaybackAction> => {
+  const player = playing.remote?.player
+  const commanded = player !== undefined && (Option.isNone(clients) || clients.value.includes(player))
+  return [
+    ...(commanded ? ["playback.playPause" as const] : []),
+    ...(sessionOf(playing.key)?.startsWith("token=") === true ? [] : ["playback.stop" as const])
+  ]
+}
+
+/**
+ * What plays, with the buttons each player takes. Plex slow to say which it commands hasn't said: the
+ * watcher that asks also follows every other service.
+ */
+const controlled = (playing: ReadonlyArray<Playing>, reads: HomeReads["Service"]) =>
+  Effect.map(
+    Effect.timeoutOption(reads.read(clientsRead), "2 seconds"),
+    (clients) => playing.map((entry) => ({ ...entry, controls: controlsOf(entry, Option.flatten(clients)) }))
+  )
+
+/** What plays, with the file of what is transcoded. */
+const withFiles = (playing: ReadonlyArray<Playing>, reads: HomeReads["Service"]) => {
+  const items = playing.flatMap(({ file }) => file === undefined ? [] : [file.item])
+  if (items.length === 0) return Effect.succeed(playing)
+  return Effect.map(
+    reads.read(filesRead(items)),
+    (files) => Option.isNone(files) ? playing : playing.map((entry) => withFile(entry, files.value))
+  )
 }
 
 /** The Plex session a playback subject belongs to (`playback:plex:<session>:<item>`). */
@@ -300,6 +500,8 @@ export const versionRead: Read<string> = {
 export const plexServer: MediaServer = {
   service: "plex",
   playingRead,
+  controlled,
+  withFiles,
   versionRead,
   counts: (reads) =>
     Effect.map(
@@ -315,10 +517,10 @@ export const plexServer: MediaServer = {
     path: query(`/library/metadata/${[...ids].sort().join(",")}`, { includeGuids: "1" }),
     schema: readAs(LibraryItems, ServerTitles, titlesOf)
   }),
-  control: (command, subjectKey, playing) => {
+  control: (action, subjectKey, playing) => {
     const session = sessionOf(subjectKey)
     if (session === null) return say("plex.notItsPlayback")
-    if (command === "stop") {
+    if (action === "playback.stop") {
       return {
         service: "plex",
         method: "POST",
