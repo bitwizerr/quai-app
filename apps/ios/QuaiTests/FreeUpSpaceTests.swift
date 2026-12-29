@@ -1,4 +1,6 @@
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 import Testing
 @testable import Quai
 
@@ -111,6 +113,38 @@ struct FreeUpSpaceTests {
         #expect(seeding.items[1].posterUrl == nil)
     }
 
+    @Test func selectAllTicksEveryTitleThenNone() throws {
+        let titles = try list(#"""
+        {"items":[
+          {"id":"a","title":"Andor · Season 1","posterUrl":"https://image.tmdb.org/t/p/original/andor.jpg","sizeBytes":30,"why":"notInLibrary","torrents":[]},
+          {"id":"b","title":"Andor · Season 2","posterUrl":"https://image.tmdb.org/t/p/original/andor.jpg","sizeBytes":20,"why":"notInLibrary","torrents":[]},
+          {"id":"c","title":"Up (2009)","sizeBytes":1,"why":"notInLibrary","torrents":[]}
+        ],"sizeBytes":51,"unavailable":[]}
+        """#).items
+        #expect(titles.allPickedOrNone(after: []) == ["a", "b", "c"])
+        #expect(titles.allPickedOrNone(after: ["b"]) == ["a", "b", "c"])
+        #expect(titles.allPickedOrNone(after: ["a", "b", "c"]) == [])
+        // One ticked, then gone at a refresh: it neither holds "all" back nor stands for another.
+        #expect(titles.allPickedOrNone(after: ["a", "b", "c", "gone"]) == [])
+        #expect(titles.allPickedOrNone(after: ["a", "b", "gone"]) == ["a", "b", "c"])
+        #expect(titles.sizeBytes == 51)
+        #expect([SeedingOnlyTitle]().sizeBytes == 0)
+        #expect([SeedingOnlyTitle]().allPickedOrNone(after: ["gone"]) == [])
+    }
+
+    @Test func thePostersAreShownOnceEachInTheListsOrder() throws {
+        let titles = try list(#"""
+        {"items":[
+          {"id":"a","title":"Andor · Season 1","posterUrl":"https://example.org/andor.jpg","sizeBytes":3,"why":"notInLibrary","torrents":[]},
+          {"id":"b","title":"Up (2009)","sizeBytes":2,"why":"notInLibrary","torrents":[]},
+          {"id":"c","title":"Andor · Season 2","posterUrl":"https://example.org/andor.jpg","sizeBytes":1,"why":"notInLibrary","torrents":[]},
+          {"id":"d","title":"About Time (2013)","posterUrl":"https://example.org/about.jpg","sizeBytes":1,"why":"notInLibrary","torrents":[]}
+        ],"sizeBytes":7,"unavailable":[]}
+        """#).items
+        #expect(titles.eachPosterOnce.map(\.id) == ["a", "d"])
+        #expect([SeedingOnlyTitle]().eachPosterOnce.isEmpty)
+    }
+
     @Test func theSheetSaysWhenQuaiHomeLastChecked() throws {
         let checked = try list(#"{"items":[],"sizeBytes":0,"unavailable":[],"checkedAt":1765180800000}"#)
         let checkedAt = Date(timeIntervalSince1970: 1_765_180_800)
@@ -150,5 +184,49 @@ struct FreeUpSpaceTests {
         """#)
         let time = Date(timeIntervalSince1970: 1_800_000_000).formatted(date: .omitted, time: .shortened)
         #expect(kept.note == "Radarr didn't answer since \(time): the titles are as they were then. Tap Refresh to try again.")
+    }
+}
+
+/// A removal Quai Home refuses because one of its titles left the list while the sheet was open.
+@MainActor struct FreeUpSpaceRemovalTests {
+    /// A Quai Home that no longer lists "Up": it refuses a removal naming it, and nothing goes.
+    private final class Home: ClientTransport, @unchecked Sendable {
+        var refusal = (status: HTTPResponse.Status.notFound, body: #"{"_tag":"NotFound"}"#)
+        var reads = 0
+
+        func send(_: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+            let json: HTTPFields = [.contentType: "application/json"]
+            if operationID == "removeSeedingOnly" {
+                return (HTTPResponse(status: refusal.status, headerFields: json), HTTPBody(refusal.body))
+            }
+            reads += 1
+            let list = #"{"items":[{"id":"a","title":"Andor","sizeBytes":1,"why":"notInLibrary","torrents":[]}],"sizeBytes":1,"unavailable":[]}"#
+            return (HTTPResponse(status: .ok, headerFields: json), HTTPBody(list))
+        }
+    }
+
+    private let home = Home()
+
+    private func paired() -> Connection {
+        let session = ServerSession(token: "julie", urls: [URL(string: "http://quai")!])
+        let client = Client(serverURL: session.urls[0], transport: home, middlewares: [QuaiErrorsMiddleware()])
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        return Connection(session: session, client: client, lastReadRoot: root)
+    }
+
+    @Test func aTitleGoneSinceReadsTheListAgainAndSaysToTryAgain() async {
+        let connection = paired()
+        await #expect(throws: ConnectionError.refused("A title left the list in the meantime, so nothing was removed. The list is up to date now: try again.")) {
+            try await connection.removeSeedingOnly(["a", "up"])
+        }
+        // Without "Up": what stays ticked can go at the next try.
+        #expect(connection.seedingOnly?.items.map(\.id) == ["a"])
+    }
+
+    @Test func anotherRefusalLeavesTheListAsItIs() async {
+        home.refusal = (.badGateway, #"{"_tag":"FreeUpSpaceFailed","message":"qBittorrent refused"}"#)
+        let connection = paired()
+        await #expect(throws: (any Error).self) { try await connection.removeSeedingOnly(["a"]) }
+        #expect(home.reads == 0)
     }
 }

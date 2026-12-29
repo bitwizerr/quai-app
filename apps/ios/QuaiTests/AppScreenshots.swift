@@ -512,6 +512,23 @@ struct AppScreenshots {
         try await Self.settle()
         Self.screenshot(sheet, "01-home-storage-free-up-space")
 
+        // Every title ticked: Deselect all, and what Remove takes.
+        let all = try #require(connection.seedingOnly).items.allPickedOrNone(after: [])
+        let ticked = try Self.show(
+            FreeUpSpaceSheet(picked: all).tint(.quaiAccent).preferredColorScheme(.dark),
+            connection
+        )
+        try await Self.settle()
+        Self.screenshot(ticked, "01-home-storage-free-up-space-all")
+
+        // One ticked, in light.
+        let one = try Self.show(
+            FreeUpSpaceSheet(picked: Set(all.prefix(1))).tint(.quaiAccent),
+            connection, style: .light
+        )
+        try await Self.settle()
+        Self.screenshot(one, "01-home-storage-free-up-space-light")
+
         // The cross-seed's title ticked and unfolded: each torrent, where it seeds.
         let crossSeeded = try #require(
             connection.seedingOnly?.items.first { $0.torrents.count > 1 },
@@ -519,10 +536,8 @@ struct AppScreenshots {
         )
         let unfolded = try Self.show(
             ScrollView {
-                GroupedSection {
-                    SeedingOnlyRow(item: crossSeeded, picked: true, unfolded: true) {}
-                }
-                .padding()
+                SeedingOnlyRow(item: crossSeeded, picked: true, unfolded: true) {} unfold: {}
+                    .padding()
             }
             .background(Palette.background)
             .tint(.quaiAccent)
