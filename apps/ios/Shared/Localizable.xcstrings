@@ -3368,6 +3368,16 @@
         }
       }
     },
+    "All complete" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes complètes"
+          }
+        }
+      }
+    },
     "All paid back" : {
       "localizations" : {
         "fr" : {
@@ -3914,6 +3924,16 @@
         }
       }
     },
+    "Can't load the collections" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger les collections"
+          }
+        }
+      }
+    },
     "Can't load the history" : {
       "localizations" : {
         "fr" : {
@@ -4320,6 +4340,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Code"
+          }
+        }
+      }
+    },
+    "Collections" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collections"
+          }
+        }
+      }
+    },
+    "Collections, on the Home" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos collections, sur l'Accueil"
           }
         }
       }
@@ -7155,6 +7195,33 @@
         }
       }
     },
+    "New.movie" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau"
+          }
+        }
+      }
+    },
+    "No collection misses a movie." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne manque de film à aucune collection."
+          }
+        }
+      }
+    },
     "NOT READ" : {
       "localizations" : {
         "fr" : {
@@ -7879,6 +7946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non envoyée : %@"
+          }
+        }
+      }
+    },
+    "Not up to date: Radarr or Seerr didn't answer." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas à jour : Radarr ou Seerr n'a pas répondu."
           }
         }
       }
@@ -11072,6 +11149,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les demandes qui attendent votre approbation."
+          }
+        }
+      }
+    },
+    "Those you haven't completed, the movie you miss that came out last first. Add the Collections tile from the tile gallery." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celles qu'il vous reste à compléter, le dernier film sorti qui vous manque en premier. Ajoutez la tuile Collections depuis la galerie de tuiles."
           }
         }
       }

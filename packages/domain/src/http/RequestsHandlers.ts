@@ -1,6 +1,7 @@
 import { CurrentDevice, QuaiApi } from "@quai/api"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
+import { Collections } from "../collections/Collections.ts"
 import { Requests } from "../requests/Requests.ts"
 import { Suggestions } from "../suggestions/Suggestions.ts"
 import { AppReads, readableCollection } from "./AppReads.ts"
@@ -10,6 +11,7 @@ export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handl
   Effect.gen(function*() {
     const requests = yield* Requests
     const suggestions = yield* Suggestions
+    const collections = yield* Collections
     return handlers
       .handle(
         "list",
@@ -20,7 +22,9 @@ export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handl
       .handle("create", ({ payload }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          return yield* requests.create(device, payload)
+          const created = yield* requests.create(device, payload)
+          if (payload.kind === "movie") yield* collections.requested(payload.tmdbId)
+          return created
         }))
       .handle("users", () => requests.users)
       .handle("search", ({ query }) => requests.search(query.query))
@@ -30,6 +34,7 @@ export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handl
           return readableCollection(yield* AppReads, yield* requests.info(params.kind, params.tmdbId, query.region))
         }))
       .handle("person", ({ params }) => requests.person(params.id))
+      .handle("collections", ({ query }) => collections.incomplete({ pull: query.read === "now" }))
       .handle("collection", ({ params }) => requests.collection(params.id))
       .handle(
         "suggestions",

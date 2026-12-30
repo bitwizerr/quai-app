@@ -61,12 +61,14 @@ enum DiscoverPage: Hashable {
 struct TitleSheet<Root: View>: View {
     // Read outside the stack: the sheet's own dismiss, not a page's pop.
     @Environment(\.dismiss) private var dismiss
+    /// A root with the system's bar, as a pushed page's: a collection opened from the Home.
+    var showsBar = false
     @ViewBuilder var root: Root
 
     var body: some View {
         NavigationStack {
             root
-                .toolbar(.hidden, for: .navigationBar)
+                .toolbar(showsBar ? .automatic : .hidden, for: .navigationBar)
                 .navigationDestination(for: DiscoverPage.self) { page in
                     DiscoverDestination(page: page) { dismiss() }
                 }
