@@ -155,9 +155,9 @@ export class HomeLinks extends Context.Service<HomeLinks, {
    * connected at once.
    */
   static readonly make = Effect.gen(function*() {
-    const only = yield* Config.option(Config.String("QUAI_HOME_ID")).pipe(Effect.orDie)
+    const homeIdsSetting = yield* Config.option(Config.String("QUAI_HOME_ID")).pipe(Effect.orDie)
     const expectedHomeIds = Option.map(
-      only,
+      homeIdsSetting,
       (ids) => ids.split(",").map((id) => id.trim().toLowerCase()).filter((id) => id !== "")
     )
     if (
@@ -196,10 +196,10 @@ export class HomeLinks extends Context.Service<HomeLinks, {
     const relay = (connection: Connection): AppRelay => (appRequest) =>
       Effect.gen(function*() {
         const id = `a${yield* Ref.updateAndGet(requestCount, (count) => count + 1)}`
-        const answer = yield* Deferred.make<HomeProtocol.AppResponse, HomeError>()
-        connection.relayed.set(id, answer)
+        const pendingAnswer = yield* Deferred.make<HomeProtocol.AppResponse, HomeError>()
+        connection.relayed.set(id, pendingAnswer)
         yield* connection.send(HomeProtocol.AppRequest.make({ ...appRequest, id }))
-        const response = yield* Deferred.await(answer).pipe(
+        const response = yield* Deferred.await(pendingAnswer).pipe(
           Effect.timeoutOrElse({
             duration: HomeProtocol.appRequestTimeoutSeconds * 1000,
             // Only `relayed` reads it, in the request's language: it reaches no log.
@@ -224,7 +224,6 @@ export class HomeLinks extends Context.Service<HomeLinks, {
     const pushes = makePushLedger({ limit: pushLimit, windowMs: Timing.pushWindowMs })
     const channels = makeChannelLedger()
     const refusals = makeRefusalLedger()
-    const refusal = (reason: string, tokenGone = false) => new ApnsError({ status: null, reason, tokenGone })
     /** A channel APNs no longer holds is no home's any more. */
     const releasedIfGone = (channelId: string) => (error: ApnsError) =>
       Effect.sync(() => error.tokenGone && channels.released(channelId))
@@ -239,13 +238,13 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         case "BroadcastRequest": {
           const { _tag, id, ...request } = message
           if (!channels.claim({ homeId, channelId: request.channelId, environment: request.environment })) {
-            return Effect.fail(refusal(notYours, true))
+            return Effect.fail(ApnsError.unsent(notYours, true))
           }
           return Effect.as(apns.broadcast(request), undefined).pipe(Effect.tapError(releasedIfGone(request.channelId)))
         }
         case "OpenChannel":
           if (!channels.mayOpen(homeId)) {
-            return Effect.fail(refusal(`too many channels open: at most ${maxChannelsPerHome} per home`))
+            return Effect.fail(ApnsError.unsent(`too many channels open: at most ${maxChannelsPerHome} per home`))
           }
           return Effect.tap(
             apns.openChannel(message.environment),
@@ -253,7 +252,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           )
         case "CloseChannel": {
           const { channelId, environment } = message
-          if (!channels.claim({ homeId, channelId, environment })) return Effect.fail(refusal(notYours, true))
+          if (!channels.claim({ homeId, channelId, environment })) return Effect.fail(ApnsError.unsent(notYours, true))
           return apns.closeChannel(environment, channelId).pipe(
             Effect.tap(() => Effect.sync(() => channels.released(channelId))),
             Effect.tapError(releasedIfGone(channelId)),
@@ -287,26 +286,16 @@ export class HomeLinks extends Context.Service<HomeLinks, {
      */
     const push = (connection: Connection, message: ApnsMessage) =>
       Effect.gen(function*() {
-        const { id } = message
-        const refused = (reason: string) =>
-          HomeProtocol.PushResponse.make({ id, error: { status: null, reason, tokenGone: false } })
-        if (!(yield* apns.configured)) return refused("this Quai Cloud has no APNs key")
+        if (!(yield* apns.configured)) return yield* ApnsError.unsent("this Quai Cloud has no APNs key")
         if (!pushes.mayPush(connection.homeId, yield* Clock.currentTimeMillis)) {
-          return refused("too many pushes: try again in a minute")
+          return yield* ApnsError.unsent("too many pushes: try again in a minute")
         }
-        return yield* apnsCall(connection.homeId, message).pipe(
-          Effect.map((channelId) =>
-            HomeProtocol.PushResponse.make({ id, ...(channelId === undefined ? {} : { channelId }) })
-          ),
-          Effect.catchTag("ApnsError", (error) =>
-            Effect.succeed(
-              HomeProtocol.PushResponse.make({
-                id,
-                error: { status: error.status, reason: error.reason, tokenGone: error.tokenGone }
-              })
-            ))
-        )
-      })
+        const channelId = yield* apnsCall(connection.homeId, message)
+        return HomeProtocol.PushResponse.make({ id: message.id, ...(channelId === undefined ? {} : { channelId }) })
+      }).pipe(
+        Effect.catchTag("ApnsError", ({ reason, status, tokenGone }) =>
+          Effect.succeed(HomeProtocol.PushResponse.make({ id: message.id, error: { status, reason, tokenGone } })))
+      )
 
     /** Completed to close a connection that hasn't proved its key. */
     const unproven = new Set<Deferred.Deferred<void>>()
@@ -340,14 +329,14 @@ export class HomeLinks extends Context.Service<HomeLinks, {
 
         const frames: Array<string> = []
         const lastHeard = yield* Ref.make(yield* Clock.currentTimeMillis)
-        const next: Effect.Effect<Option.Option<HomeMessage>, Socket.SocketError> = Effect.gen(function*() {
+        const nextMessage: Effect.Effect<Option.Option<HomeMessage>, Socket.SocketError> = Effect.gen(function*() {
           if (frames.length === 0) frames.push(...(yield* pull))
           yield* Ref.set(lastHeard, yield* Clock.currentTimeMillis)
           return decodeHomeMessage(frames.shift()!)
         })
         const expect = <T extends HomeMessage["_tag"]>(tag: T) =>
           Effect.gen(function*() {
-            const message = yield* next
+            const message = yield* nextMessage
             return Option.isSome(message) && message.value._tag === tag
               ? Option.some(message.value as Extract<HomeMessage, { readonly _tag: T }>)
               : Option.none()
@@ -372,7 +361,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           }
           const { protocol, homeVersion, publicKey } = hello.value
           const introduced = { homeVersion, protocol }
-          const refused = (reason: string, retryAfterSeconds: number, homeId: string | null) =>
+          const refusedOutcome = (reason: string, retryAfterSeconds: number, homeId: string | null) =>
             ({ _tag: "Refused", reason, retryAfterSeconds, homeId, introduced, outdated }) as const
           const outdated = outdatedSide(protocol, {
             min: HomeProtocol.minProtocolVersion,
@@ -385,20 +374,20 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           const proof = yield* expect("Proof")
           if (Option.isNone(proof) || !verifyProof(publicKey, nonce, proof.value.signature)) {
             return outdated === null
-              ? refused("the proof doesn't match the public key", 60, null)
-              : refused(protocolReason, 3600, null)
+              ? refusedOutcome("the proof doesn't match the public key", 60, null)
+              : refusedOutcome(protocolReason, 3600, null)
           }
           const homeId = HomeId.homeId(publicKey)
-          if (outdated !== null) return refused(protocolReason, 3600, homeId)
+          if (outdated !== null) return refusedOutcome(protocolReason, 3600, homeId)
           if (Option.isSome(expectedHomeIds) && !expectedHomeIds.value.includes(homeId)) {
-            return refused(
+            return refusedOutcome(
               `this Cloud serves ${expectedHomeIds.value.join(", ")} only (QUAI_HOME_ID), not ${homeId}`,
               3600,
               homeId
             )
           }
           if (Option.isSome(maxHomes) && connectedCount(homeId) >= maxHomes.value) {
-            return refused(
+            return refusedOutcome(
               `this Cloud serves ${maxHomes.value} home${maxHomes.value === 1 ? "" : "s"} at most`,
               300,
               homeId
@@ -451,7 +440,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
               channels.disconnected(homeId, yield* Clock.currentTimeMillis)
             }
             const offline = new HomeError({ reason: "offline", message: offlineMessage })
-            for (const answer of connection.relayed.values()) yield* Deferred.fail(answer, offline)
+            for (const pendingAnswer of connection.relayed.values()) yield* Deferred.fail(pendingAnswer, offline)
             yield* Effect.logInfo(`home ${homeId} disconnected`)
           })
         )
@@ -461,8 +450,8 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           `home ${homeId} connected (Quai Home ${introduced.homeVersion}, protocol ${introduced.protocol})`
         )
 
-        const read = Effect.forever(Effect.gen(function*() {
-          const decoded = yield* next
+        const readMessages = Effect.forever(Effect.gen(function*() {
+          const decoded = yield* nextMessage
           // What an older Quai Home still sends (`ServicesChanged`) lands here too: nothing reads it.
           if (Option.isNone(decoded)) {
             return yield* Effect.logDebug("ignored a message from Quai Home that isn't part of the protocol")
@@ -471,10 +460,10 @@ export class HomeLinks extends Context.Service<HomeLinks, {
           connection.lastHeardAt = yield* Ref.get(lastHeard)
           switch (message._tag) {
             case "AppResponse": {
-              const answer = connection.relayed.get(message.id)
-              if (answer === undefined) return
+              const pendingAnswer = connection.relayed.get(message.id)
+              if (pendingAnswer === undefined) return
               connection.relayed.delete(message.id)
-              return yield* Deferred.succeed(answer, message)
+              return yield* Deferred.succeed(pendingAnswer, message)
             }
             case "PushRequest":
             case "BroadcastRequest":
@@ -507,7 +496,7 @@ export class HomeLinks extends Context.Service<HomeLinks, {
         })
 
         yield* Effect.forkScoped(ping)
-        yield* Effect.raceAllFirst([read, silence, Deferred.await(connection.replaced)])
+        yield* Effect.raceAllFirst([readMessages, silence, Deferred.await(connection.replaced)])
         yield* close(1000, "closing")
       }).pipe(
         Effect.scoped,

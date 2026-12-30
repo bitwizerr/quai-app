@@ -50,30 +50,24 @@ interface PlainServices {
   readonly journal: Journal["Service"]
 }
 
-/**
- * Who stopped a notification: Apple when it answered, else Quai Cloud (no APNs key, its rate limit,
- * Apple out of reach) or the link to it, which carry no status.
- */
-const refuser = (error: ApnsError) => error.status === null ? "cloud" as const : "apple" as const
-
 /** "Apple refused it: Unregistered", "Quai Cloud didn't send it: this Quai Cloud has no APNs key". */
 export const refusalText = (error: ApnsError) =>
-  refuser(error) === "cloud"
+  error.refusedBy === "cloud"
     ? say("plainNotification.cloudDidNotSend", { reason: error.reason })
     : say("plainNotification.appleRefused", { reason: error.reason })
 
 /** The journal's line for a notification that didn't reach an iPhone, in the name of who stopped it. */
 const refusedText = (name: string, error: ApnsError) =>
-  refuser(error) === "cloud"
+  error.refusedBy === "cloud"
     ? say("plainNotification.cloudDidNotSendFor", { name, reason: error.reason })
     : say("plainNotification.appleRefusedFor", { name, reason: error.reason })
 
 /** A refusal is a journal line, in the name of who refused, and a token Apple says is gone is forgotten. */
-const refused = (services: PlainServices, recipient: AlertRecipient, error: ApnsError) =>
+const logRefusal = (services: PlainServices, recipient: AlertRecipient, error: ApnsError) =>
   Effect.andThen(
     services.journal.log({
       level: "error",
-      source: refuser(error),
+      source: error.refusedBy,
       kind: "push.refused",
       text: refusedText(recipient.name, error),
       deviceName: recipient.name
@@ -92,7 +86,7 @@ export const sendPlain = (
 ): Effect.Effect<void> =>
   Effect.forEach(recipients, (recipient) =>
     services.apns.send(plainRequest(recipient, notification)).pipe(
-      Effect.catchTag("ApnsError", (error: ApnsError) => refused(services, recipient, error))
+      Effect.catchTag("ApnsError", (error: ApnsError) => logRefusal(services, recipient, error))
     ), { discard: true })
 
 /** The test notification: what an iPhone gets when its user checks that notifications reach it. */
@@ -108,5 +102,5 @@ export const testNotification: Plain = {
  */
 export const sendTest = (services: PlainServices, recipient: AlertRecipient): Effect.Effect<void, ApnsError> =>
   services.apns.send(plainRequest(recipient, testNotification)).pipe(
-    Effect.tapError((error) => refused(services, recipient, error))
+    Effect.tapError((error) => logRefusal(services, recipient, error))
   )

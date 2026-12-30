@@ -1,5 +1,5 @@
 import { type ActionType, type Flow, say } from "@quai/api"
-import { type Activity, activityKey, endsAtStep, type Push } from "./Engine.ts"
+import { type Activity, endsAtStep, newActivity, type Push } from "./Engine.ts"
 import type { Values } from "./Events.ts"
 
 /** One beat of a test: wait, then push. */
@@ -8,10 +8,7 @@ export interface Beat {
   readonly push: Push
 }
 
-/**
- * A pretend run of a flow, about 30 to 45 s: every step in turn, with fake live values where a
- * step shows them. It goes through the same per-iPhone filtering as real activities.
- */
+/** What each flow's test plays with, by the flow's subject. */
 const titles: Record<Flow["subject"], string> = {
   media: "Big Buck Bunny (test)",
   playback: "Big Buck Bunny · TV (test)",
@@ -19,37 +16,23 @@ const titles: Record<Flow["subject"], string> = {
 }
 
 /** What a step shows in the test, with values like a real run's. */
-const sampleValues = (flow: Flow, step: Flow["steps"][number], at: number, last: boolean): Values => {
+const sampleValues = (flow: Flow, step: Flow["steps"][number], at: number, isLastStep: boolean): Values => {
   if (step.show.timer) return { paused: false, startsAt: at, endsAt: at + 40_000, detail: "TV Salon" }
   if (step.show.since) return { since: at, detail: say("testScript.notAnswering") }
   if (flow.subject === "request") {
-    return { detail: last ? "Julie" : say("testScript.julieMovie") }
+    return { detail: isLastStep ? "Julie" : say("testScript.julieMovie") }
   }
   return {}
 }
 
-/** A flow test's subject: no engine activity ever has it. */
-const testSubjectKey = (id: string) => `test:${id}`
-
+/**
+ * A pretend run of a flow, about 30 to 45 s: every step in turn, with fake live values where a
+ * step shows them. It goes through the same per-iPhone filtering as real activities.
+ */
 export const testScript = (flow: Flow, now: number, id: string): ReadonlyArray<Beat> => {
-  const subjectKey = testSubjectKey(id)
-  let activity: Activity = {
-    key: activityKey(flow.id, subjectKey),
-    flowId: flow.id,
-    subjectKey,
-    title: titles[flow.subject],
-    stepIndex: 0,
-    tone: "active",
-    values: {},
-    downloadId: null,
-    lookup: null,
-    enteredAt: now,
-    movedAt: now,
-    lastEventAt: now,
-    endedAt: null,
-    pushedAt: now,
-    pushedFingerprint: null
-  }
+  // A flow test's own subject: no engine activity ever has it.
+  const subject = { key: `test:${id}`, title: titles[flow.subject] }
+  let activity: Activity = { ...newActivity(flow, subject, now), pushedAt: now }
   const beats: Array<Beat> = []
   let clock = now
   const beat = (afterMs: number, tag: Push["_tag"], change: Partial<Activity>) => {
@@ -59,17 +42,17 @@ export const testScript = (flow: Flow, now: number, id: string): ReadonlyArray<B
   }
 
   flow.steps.forEach((step, index) => {
-    const ends = endsAtStep(flow, index)
+    const endsActivity = endsAtStep(flow, index)
     const at = clock + (index === 0 ? 0 : 5_000)
     const values = sampleValues(flow, step, at, index === flow.steps.length - 1)
-    beat(index === 0 ? 0 : 5_000, index === 0 ? "Start" : ends ? "End" : "Update", {
+    beat(index === 0 ? 0 : 5_000, index === 0 ? "Start" : endsActivity ? "End" : "Update", {
       stepIndex: index,
       enteredAt: at,
-      endedAt: ends ? at : null,
-      tone: ends ? "done" : "active",
+      endedAt: endsActivity ? at : null,
+      tone: endsActivity ? "done" : "active",
       values
     })
-    if (step.show.progress && !ends) {
+    if (step.show.progress && !endsActivity) {
       for (const progress of [0.12, 0.31, 0.52, 0.74, 0.93, 1]) {
         beat(4_000, "Update", {
           values: { progress, bytesPerSecond: 11_534_336, remainingSeconds: Math.round((1 - progress) * 24) }
@@ -92,7 +75,7 @@ export const testScript = (flow: Flow, now: number, id: string): ReadonlyArray<B
  * What a button pressed on a test stands for, as its service would then say it: the event, and what
  * it shows. A playback's buttons lead nowhere in a test: its script shows their two states itself.
  */
-const pressed: Partial<Record<ActionType, { readonly event: string; readonly values?: Values }>> = {
+const pressOutcomes: Partial<Record<ActionType, { readonly event: string; readonly values?: Values }>> = {
   "request.approve": { event: "request.approved" },
   "request.decline": { event: "request.declined", values: { detail: say("testScript.declined") } }
 }
@@ -105,29 +88,30 @@ const pressed: Partial<Record<ActionType, { readonly event: string; readonly val
  */
 export const afterPress = (
   flow: Flow,
-  shown: Activity,
-  left: ReadonlyArray<Beat>,
+  shownActivity: Activity,
+  beatsLeft: ReadonlyArray<Beat>,
   press: { readonly action: ActionType; readonly now: number }
 ): ReadonlyArray<Beat> | undefined => {
-  const outcome = pressed[press.action]
-  const offered = shown.endedAt === null && (flow.steps[shown.stepIndex]?.actions ?? []).includes(press.action)
-  if (outcome === undefined || !offered) return undefined
+  const outcome = pressOutcomes[press.action]
+  const isOffered = shownActivity.endedAt === null &&
+    (flow.steps[shownActivity.stepIndex]?.actions ?? []).includes(press.action)
+  if (outcome === undefined || !isOffered) return undefined
   if (flow.endOn === outcome.event) {
     const activity: Activity = {
-      ...shown,
-      values: { ...shown.values, ...outcome.values },
+      ...shownActivity,
+      values: { ...shownActivity.values, ...outcome.values },
       tone: "done",
       endedAt: press.now
     }
     return [{ afterMs: 0, push: { _tag: "End", activity } }]
   }
   const index = flow.steps.findIndex((step) => step.on === outcome.event)
-  const from = left.findIndex((beat) => beat.push.activity.stepIndex >= index)
-  if (index <= shown.stepIndex || from < 0) return undefined
-  const rest = left.slice(from)
+  const firstBeatIndex = beatsLeft.findIndex((beat) => beat.push.activity.stepIndex >= index)
+  if (index <= shownActivity.stepIndex || firstBeatIndex < 0) return undefined
+  const remainingBeats = beatsLeft.slice(firstBeatIndex)
   // The script's times were worked out with its waits: brought back to now.
-  const early = rest[0]!.push.activity.enteredAt - press.now
-  return rest.map((beat, position) => {
+  const earlyMs = remainingBeats[0]!.push.activity.enteredAt - press.now
+  return remainingBeats.map((beat, position) => {
     const { activity } = beat.push
     return {
       afterMs: position === 0 ? 0 : beat.afterMs,
@@ -135,8 +119,8 @@ export const afterPress = (
         ...beat.push,
         activity: {
           ...activity,
-          enteredAt: activity.enteredAt - early,
-          endedAt: activity.endedAt === null ? null : activity.endedAt - early
+          enteredAt: activity.enteredAt - earlyMs,
+          endedAt: activity.endedAt === null ? null : activity.endedAt - earlyMs
         }
       }
     }

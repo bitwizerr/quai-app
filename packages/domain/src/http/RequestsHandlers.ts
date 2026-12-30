@@ -4,7 +4,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { Collections } from "../collections/Collections.ts"
 import { Requests } from "../requests/Requests.ts"
 import { Suggestions } from "../suggestions/Suggestions.ts"
-import { AppReads, readableCollection } from "./AppReads.ts"
+import { AppReads } from "./AppReads.ts"
 
 /** Seerr for the app: `/api/requests`, `/api/search` and For you (`/api/suggestions`), behind the iPhone's token. */
 export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handlers) =>
@@ -22,16 +22,17 @@ export const RequestsHandlers = HttpApiBuilder.group(QuaiApi, "requests", (handl
       .handle("create", ({ payload }) =>
         Effect.gen(function*() {
           const device = yield* CurrentDevice
-          const created = yield* requests.create(device, payload)
+          const createdRequest = yield* requests.create(device, payload)
           if (payload.kind === "movie") yield* collections.requested(payload.tmdbId)
-          return created
+          return createdRequest
         }))
       .handle("users", () => requests.users)
       .handle("search", ({ query }) => requests.search(query.query))
       .handle("seasons", ({ params }) => requests.seasons(params.tmdbId))
       .handle("titleInfo", ({ params, query }) =>
         Effect.gen(function*() {
-          return readableCollection(yield* AppReads, yield* requests.info(params.kind, params.tmdbId, query.region))
+          const appReads = yield* AppReads.ofRequest
+          return appReads.readableCollection(yield* requests.info(params.kind, params.tmdbId, query.region))
         }))
       .handle("person", ({ params }) => requests.person(params.id))
       .handle("collections", ({ query }) => collections.incomplete({ pull: query.read === "now" }))
