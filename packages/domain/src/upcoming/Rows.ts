@@ -1,7 +1,7 @@
 import { inLanguage, type UpcomingItem } from "@quai/api"
 import type { Detected } from "../fixes/Detected.ts"
 import { dayOf, instantOf } from "../home/Day.ts"
-import type { SeedCleanup } from "../integrations/cleanuparr.ts"
+import type { SeedCleanup } from "../integrations/DownloadCleaner.ts"
 import type { DayRelease } from "../releases/ReleaseDays.ts"
 
 /**
@@ -173,7 +173,7 @@ export const seedItems = (
     return {
       id: `seed-${week}`,
       kind: "seedCleanup",
-      service: "cleanuparr",
+      service: weekCleanups[0]!.service,
       title: torrents(weekCleanups.length),
       ...(dates.length === 0
         ? {}

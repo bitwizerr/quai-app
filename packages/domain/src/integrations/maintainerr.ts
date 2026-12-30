@@ -1,8 +1,10 @@
-import type { HomeOffline } from "@quai/api"
+import { FixFailed, say } from "@quai/api"
 import { Effect, Option, Schema } from "effect"
-import type { Planned } from "../fixes/PlannedDeletion.ts"
-import type { HomeReads, Read } from "../home/HomeReads.ts"
+import type { Planned, PlannedDeletionService } from "../fixes/PlannedDeletion.ts"
+import type { Read } from "../home/HomeReads.ts"
 import { epochSeconds } from "./arr.ts"
+import { readAs } from "./Integration.ts"
+import { episodeCode } from "./sonarr.ts"
 
 /**
  * Maintainerr (github.com/maintainerr/maintainerr): rules that put what a media server (Plex,
@@ -26,9 +28,6 @@ export const mediaPath = (collectionId: number) => `/api/collections/media/${col
 /** What a collection leaves alone: the exclusions of its rule group, and those of every rule. */
 export const exclusionsPath = (collectionId: number) =>
   `/api/collections/exclusions/${collectionId}/content/1?size=${pageSize}`
-
-/** Excludes a media (POST), or takes its exclusion back. */
-export const exclusionPath = "/api/rules/exclusion"
 
 /**
  * What a collection does to its media once their delay is over (`ServarrAction`, a number). The ones
@@ -54,11 +53,10 @@ export type Collection = typeof Collection.Type
 export const Collections = Schema.Array(Collection)
 
 /** `GET /app/status`, read for its version alone. Its API takes no key. */
-const Status = Schema.Struct({ version: Schema.String })
-export const statusRead: Read<typeof Status.Type> = {
+const versionRead: Read<string> = {
   service: "maintainerr",
   path: "/api/app/status",
-  schema: Status,
+  schema: readAs(Schema.Struct({ version: Schema.String }), Schema.String, (status) => status.version),
   tolerated: true
 }
 
@@ -131,29 +129,29 @@ export const isExcluded = (media: Media, excluded: ReadonlySet<string>): boolean
     typeof id === "string" && excluded.has(id)
   )
 
-const twoDigits = (value: number) => String(value).padStart(2, "0")
+/** What a media is of its title, as its planned deletion says it. */
+type TitlePart = Pick<Planned, "title" | "shownAs" | "year" | "scope" | "seasonNumber">
 
-/** The movie's or the series' title: a season or an episode is found in the library by its series'. */
-const titleOf = (type: string, data: NonNullable<Media["mediaData"]>): string =>
-  type === "season" || type === "episode" ? data.grandparentTitle ?? data.title : data.title
-
-/** "Severance S01", "Severance S01E02": a season or an episode after its series' title; none for a whole title. */
-const shownAsOf = (type: string, data: NonNullable<Media["mediaData"]>): string | undefined => {
-  const series = titleOf(type, data)
+/**
+ * What a media is, from its collection's type: a whole movie or series, a season ("Severance S01"), or
+ * less (an episode, "Severance S01E02"). A season or an episode is found in the library by its series' title.
+ */
+const titlePartOf = (type: string, data: NonNullable<Media["mediaData"]>): TitlePart => {
+  // Only a whole title's year helps to find it: a season's is its own, not its series'.
+  if (type === "movie" || type === "show") return { title: data.title, year: data.year ?? undefined, scope: "whole" }
+  if (type !== "season" && type !== "episode") return { title: data.title, scope: "part" }
+  const title = data.grandparentTitle ?? data.title
   const number = data.index ?? undefined
-  if (type === "season" && number !== undefined) return `${series} S${twoDigits(number)}`
-  const season = data.parentIndex ?? undefined
-  if (type === "episode" && number !== undefined && season !== undefined) {
-    return `${series} S${twoDigits(season)}E${twoDigits(number)}`
+  if (number === undefined) return { title, scope: "part" }
+  if (type === "season") {
+    return { title, shownAs: `${title} ${episodeCode(number)}`, scope: "season", seasonNumber: number }
   }
-  return undefined
-}
-
-/** How much of its title a media is: a movie's or a show's whole, a season, or less (an episode). */
-const scopeOf = (type: string, data: NonNullable<Media["mediaData"]>): Pick<Planned, "scope" | "seasonNumber"> => {
-  if (type === "movie" || type === "show") return { scope: "whole" }
-  const seasonNumber = data.index ?? undefined
-  return type === "season" && seasonNumber !== undefined ? { scope: "season", seasonNumber } : { scope: "part" }
+  const season = data.parentIndex ?? undefined
+  return {
+    title,
+    ...(season === undefined ? {} : { shownAs: `${title} ${episodeCode(season, number)}` }),
+    scope: "part"
+  }
 }
 
 const dayInSeconds = 86_400
@@ -171,19 +169,13 @@ export const plannedOf = (
   const data = media.mediaData ?? undefined
   const since = epochSeconds(media.addDate)
   if (data === undefined || since === undefined) return undefined
-  const whole = collection.type === "movie" || collection.type === "show"
-  const shownAs = shownAsOf(collection.type, data)
   return {
     service: "maintainerr",
     id: media.id,
     mediaServerId: media.mediaServerId,
-    title: titleOf(collection.type, data),
-    ...(shownAs === undefined ? {} : { shownAs }),
-    // A season's year is its own, not its series': only a whole title's helps to find it.
-    year: whole ? data.year ?? undefined : undefined,
+    ...titlePartOf(collection.type, data),
     tmdbId: media.tmdbId ?? undefined,
     media: collection.type === "movie" ? "movie" : "series",
-    ...scopeOf(collection.type, data),
     sizeBytes: media.sizeBytes ?? undefined,
     // Maintainerr says no more of why than the collection its rules put it in.
     reason: collection.title,
@@ -215,35 +207,6 @@ export const plannedDeletions = (readings: ReadonlyArray<CollectionReading>): Re
     .sort((left, right) => left.deletesAt - right.deletesAt)
 
 /**
- * Maintainerr's planned deletions, read: its collections, then the media and the exclusions of each
- * one that deletes. None when it didn't answer one of them: a collection half read would say a kept
- * title goes.
- */
-export const plannedDeletionsRead = (
-  reads: HomeReads["Service"]
-): Effect.Effect<Option.Option<ReadonlyArray<Planned>>, HomeOffline> =>
-  Effect.gen(function*() {
-    const collections = yield* reads.read(collectionsRead)
-    if (Option.isNone(collections)) return Option.none()
-    const readings = yield* Effect.forEach(collections.value.filter(deletes), (collection) =>
-      Effect.map(
-        Effect.all([reads.read(mediaRead(collection.id)), reads.read(exclusionsRead(collection.id))], {
-          concurrency: "unbounded"
-        }),
-        ([media, exclusions]) =>
-          Option.map(Option.all([media, exclusions]), ([page, excluded]): CollectionReading => ({
-            collection,
-            media: page.items,
-            excluded: new Set(excluded.items.map((exclusion) => exclusion.mediaServerId))
-          }))
-      ), { concurrency: "unbounded" })
-    return Option.map(Option.all(readings), plannedDeletions)
-  })
-
-/** What excluding a media asks: for every rule, so no collection takes it again. */
-export const exclusionBody = (mediaServerId: string) => ({ mediaId: mediaServerId })
-
-/**
  * Maintainerr answers 201 to an exclusion it didn't make (a media its media server doesn't know:
  * `{"code":0,"result":"Failed - no metadata"}`): only `code` 1 says it did.
  */
@@ -255,3 +218,46 @@ export const excludedBy = (body: string): boolean =>
     onNone: () => false,
     onSome: (answer) => answer.code === 1
   })
+
+/**
+ * Its planned deletions: its collections, then the media and the exclusions of each one that deletes.
+ * None when it didn't answer one of them: a collection half read would say a kept title goes. Keep
+ * excludes the media from every rule, so no collection takes it again.
+ */
+export const maintainerrPlannedDeletions: PlannedDeletionService = {
+  service: "maintainerr",
+  planned: (reads) =>
+    Effect.gen(function*() {
+      const collections = yield* reads.read(collectionsRead)
+      if (Option.isNone(collections)) return Option.none()
+      const readings = yield* Effect.forEach(collections.value.filter(deletes), (collection) =>
+        Effect.map(
+          Effect.all([reads.read(mediaRead(collection.id)), reads.read(exclusionsRead(collection.id))], {
+            concurrency: "unbounded"
+          }),
+          ([media, exclusions]) =>
+            Option.map(Option.all([media, exclusions]), ([page, excluded]): CollectionReading => ({
+              collection,
+              media: page.items,
+              excluded: new Set(excluded.items.map((exclusion) => exclusion.mediaServerId))
+            }))
+        ), { concurrency: "unbounded" })
+      return Option.map(Option.all(readings), plannedDeletions)
+    }),
+  keep: (reads, { mediaServerId }) =>
+    Effect.gen(function*() {
+      if (mediaServerId === undefined) {
+        return yield* Effect.fail(new FixFailed({ message: say("fixes.maintainerrNothingToExclude") }))
+      }
+      const answered = yield* reads.write({
+        service: "maintainerr",
+        method: "POST",
+        path: "/api/rules/exclusion",
+        body: { mediaId: mediaServerId }
+      }, (message) => new FixFailed({ message }))
+      if (!excludedBy(answered)) {
+        return yield* Effect.fail(new FixFailed({ message: say("fixes.maintainerrDidNotExclude") }))
+      }
+    }),
+  versionRead
+}
