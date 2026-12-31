@@ -99,6 +99,33 @@ describe("media disks", () => {
     ])
   })
 
+  it("a full shared mount still holds shows when the folder has zero bytes free", () => {
+    const disks = mediaDisks([
+      { service: "radarr", mounts: [mount("/data", 0, 2 * tera)], roots: [{ path: "/data/movies" }] },
+      { service: "sonarr", mounts: [mount("/", 80e9, 100e9)], roots: [{ path: "/data/tv", freeSpace: 0 }] }
+    ])
+    expect(disks.map((disk) => [disk.name, disk.freeBytes])).toEqual([["Movies · Shows", 0]])
+  })
+
+  it("a mount reported for the other service stays distinct from its equal-size neighbor", () => {
+    const radarr: DiskView = {
+      service: "radarr",
+      mounts: [mount("/data", tera, 2 * tera), mount("/data2", 2e11, 2 * tera)],
+      roots: [{ path: "/data/movies" }]
+    }
+    const sonarr: DiskView = {
+      service: "sonarr",
+      mounts: [mount("/", 80e9, 100e9)],
+      roots: [{ path: "/data2/tv", freeSpace: 2e11 }]
+    }
+    for (const views of [[radarr, sonarr], [sonarr, radarr]]) {
+      expect(mediaDisks(views).map((disk) => [disk.name, disk.freeBytes])).toEqual([
+        ["Shows", 2e11],
+        ["Movies", tera]
+      ])
+    }
+  })
+
   it("a shared path alone cannot move a root folder off its own disk", () => {
     const radarr: DiskView = {
       service: "radarr",
