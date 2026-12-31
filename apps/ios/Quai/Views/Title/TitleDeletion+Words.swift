@@ -5,21 +5,23 @@ typealias TitleDeleted = Components.Schemas.TitleDeleted
 
 /// What Delete's confirmation says of a deletion, apart from its views: a movie's, a whole series' or one season's.
 extension TitleDeletion {
-    /// What will become of it, place by place: nothing is done yet.
-    func fates(keeping: Bool) -> [Fate] {
+    static let keepInSeerrStorageKey = "keepInSeerr"
+
+    /// What will become of it, place by place: nothing is done yet. `keeping`: for its next seasons.
+    func fates(keeping: Bool, staysInSeerr: Bool = false) -> [Fate] {
         if let season { return seasonFates(season) }
-        return kind == .movie ? movieFates : seriesFates(keeping: keeping)
+        return kind == .movie ? movieFates(staysInSeerr: staysInSeerr) : seriesFates(keeping: keeping, staysInSeerr: staysInSeerr)
     }
 
-    private var movieFates: [Fate] {
-        [libraryFiles, Fate(place: kind.serviceName, symbol: "film", outcome: String(localized: "Will be removed"), goes: true), seerrFate(keeping: false)]
-            .compactMap(\.self)
+    private func movieFates(staysInSeerr: Bool) -> [Fate] {
+        let radarr = Fate(place: kind.serviceName, symbol: "film", outcome: String(localized: "Will be removed"), goes: true)
+        return [libraryFiles, radarr, seerrFate(keeping: staysInSeerr)].compactMap(\.self)
     }
 
-    /// A whole series: out of Sonarr and Seerr, or staying in both for its next seasons.
-    private func seriesFates(keeping: Bool) -> [Fate] {
+    /// A whole series: out of Sonarr and Seerr, or staying in both for its next seasons, or in Seerr alone.
+    private func seriesFates(keeping: Bool, staysInSeerr: Bool) -> [Fate] {
         let sonarr = Fate(place: kind.serviceName, symbol: "tv", outcome: keeping ? String(localized: "Stays for next seasons") : String(localized: "Will be removed"), goes: !keeping)
-        return [libraryFiles, sonarr, seerrFate(keeping: keeping)].compactMap(\.self)
+        return [libraryFiles, sonarr, seerrFate(keeping: keeping || staysInSeerr)].compactMap(\.self)
     }
 
     /// One season: its series stays, in Seerr too; only the season's monitoring changes.
@@ -51,6 +53,9 @@ extension TitleDeletion {
 
     /// A season's torrents that hold another season too.
     var packsStaying: [TitleTorrent] { staying ?? [] }
+
+    /// Whether it can stay in Seerr. Not without files: Seerr, which only sees files go, would show it as requested for good.
+    var canStayInSeerr: Bool { seerr && sizeBytes > 0 }
 
     /// Whether there is a choice to make about its torrents.
     var asksAboutTorrents: Bool { !torrents.isEmpty && torrentsCanGo }

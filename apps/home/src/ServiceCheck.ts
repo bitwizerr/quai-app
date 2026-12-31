@@ -9,6 +9,7 @@ import {
 } from "@quai/api"
 import { BazarrStatus, bazarrStatusRead } from "@quai/domain/integrations/bazarr.ts"
 import { probes } from "@quai/domain/integrations/health.ts"
+import { versionRead as jellyfinVersionRead } from "@quai/domain/integrations/jellyfin.ts"
 import { xmlRpcAnswer } from "@quai/domain/integrations/xmlRpc.ts"
 import { Effect, Option, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
@@ -66,7 +67,11 @@ const serviceCheckReads: Record<HomeProtocol.HomeService, ServiceCheckRead> = {
       (answer) => answer.queue.version
     )
   },
-  jellyfin: { path: "/System/Info", readVersion: readVersionField },
+  // `Version`, with a capital, as its public route says it.
+  jellyfin: {
+    path: "/System/Info",
+    readVersion: versionReader(jellyfinVersionRead.schema, (version) => version)
+  },
   // The server's own description, which needs the token: "1.41.3.9314-a0bfb8370", its build left out.
   plex: {
     path: "/",

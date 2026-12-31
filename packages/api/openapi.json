@@ -12854,6 +12854,9 @@
           },
           "keepForNextSeasons": {
             "type": "boolean"
+          },
+          "keepInSeerr": {
+            "type": "boolean"
           }
         },
         "required": [

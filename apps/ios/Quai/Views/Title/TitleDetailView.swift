@@ -111,9 +111,7 @@ struct TitleDetailView: View {
             title: item.title,
             facts: [item.caption, item.runtimeLabel, Rating.label(info?.rating)].compactMap(\.self).joined(separator: " · "),
             genres: item.genres.flatMap { $0.isEmpty ? nil : $0.prefix(3).joined(separator: ", ") },
-            status: statusLine,
-            shortcuts: shortcuts,
-            close: closeSheet == nil ? { dismiss() } : nil
+            status: statusLine
         ) {
             if item.status == .downloading, let progress = item.progress {
                 ProgressBar(value: progress, color: Palette.downloads)
@@ -207,9 +205,9 @@ struct TitleDetailView: View {
             if outcome.opens != nil { Task { await loadDetail() } }
         }
         .interactiveSearchPage($interactive) { grabbed.insert($0) }
-        .pushedInTitleSheet(closeSheet, shortcuts: shortcuts)
+        .titleSheetBar(shortcuts: shortcuts, close: close)
         // Gone from the library, or without its files: its page closes.
-        .deleteTitleSheet($toDelete) { if let closeSheet { closeSheet() } else { dismiss() } }
+        .deleteTitleSheet($toDelete, deleted: close)
         // A season gone: its series' page says so.
         .deleteTitleSheet($seasonToDelete) {
             Task {
@@ -226,6 +224,11 @@ struct TitleDetailView: View {
         .task(id: item.id) { await loadSubtitles() }
         .task(id: item.tmdbId) { await loadInfo() }
         .failureAlert(asking)
+    }
+
+    /// Closes the sheet, from its root or from a page pushed in it.
+    private func close() {
+        if let closeSheet { closeSheet() } else { dismiss() }
     }
 
     /// The Monitor button waits.

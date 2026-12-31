@@ -6370,6 +6370,16 @@
         }
       }
     },
+    "Keep in Seerr" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder dans Seerr"
+          }
+        }
+      }
+    },
     "Kept" : {
       "localizations" : {
         "fr" : {
@@ -10953,6 +10963,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrêter"
+          }
+        }
+      }
+    },
+    "Stop “%@” on %@?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter « %1$@ » sur %2$@ ?"
           }
         }
       }
