@@ -44,7 +44,9 @@ export const appReads = {
   /** The collection a movie is part of, on its page and in its title info. */
   collections: "collections",
   /** A service's instances after its first, and their names. */
-  instances: "instances"
+  instances: "instances",
+  /** Usenet job stages and the clients whose processing jobs could not be read. */
+  jobStages: "jobStages"
 } as const
 export type AppRead = keyof typeof appReads
 

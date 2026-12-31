@@ -68,6 +68,7 @@ const askedOf = <C extends DownloadClient>(client: C, id: InstanceId): C => {
     transferRead: to(client.transferRead),
     versionRead: to(client.versionRead),
     torrentsRead: to(client.torrentsRead),
+    ...(client.processingRead === undefined ? {} : { processingRead: to(client.processingRead) }),
     ...(seeding === undefined ? {} : {
       seeding: { finishedRead: to(seeding.finishedRead), filesRead: (hash: string) => to(seeding.filesRead(hash)) }
     }),

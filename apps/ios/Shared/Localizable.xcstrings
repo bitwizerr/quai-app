@@ -241,6 +241,16 @@
         }
       }
     },
+    "%@ didn’t report which jobs are processing." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a pas indiqué les tâches en cours de traitement."
+          }
+        }
+      }
+    },
     "%@ doesn't know this code: mistyped, already used or expired. Show a new one in the console, and check that your Quai Home links to this Quai Cloud." : {
       "localizations" : {
         "fr" : {
@@ -3688,12 +3698,32 @@
         }
       }
     },
+    "Follow jobs in Transfers while SABnzbd or NZBGet verifies, repairs, unpacks and moves their files." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivez les tâches dans Transferts pendant que SABnzbd ou NZBGet vérifie, répare, extrait et déplace les fichiers."
+          }
+        }
+      }
+    },
     "Jobs" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tâches"
+          }
+        }
+      }
+    },
+    "Moving" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacement"
           }
         }
       }
@@ -3748,12 +3778,62 @@
         }
       }
     },
+    "Nothing is processing." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun traitement en cours."
+          }
+        }
+      }
+    },
     "Opens Transfers" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvre Transferts"
+          }
+        }
+      }
+    },
+    "Processing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traitement"
+          }
+        }
+      }
+    },
+    "Queued" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente"
+          }
+        }
+      }
+    },
+    "Repairing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réparation"
+          }
+        }
+      }
+    },
+    "Running script" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exécution du script"
           }
         }
       }
@@ -3804,6 +3884,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transferts, réception %@"
+          }
+        }
+      }
+    },
+    "Unpacking" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraction"
+          }
+        }
+      }
+    },
+    "Usenet processing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traitement Usenet"
+          }
+        }
+      }
+    },
+    "Verifying" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification"
+          }
+        }
+      }
+    },
+    "Waiting to process" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de traitement"
           }
         }
       }

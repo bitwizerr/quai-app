@@ -77,7 +77,7 @@ history once the client is done with it (SABnzbd's as soon as it has all of it, 
 unpacks; NZBGet's after that); Quai reads both, and a job is *removed* once it is in neither.
 SABnzbd takes its jobs one at a time, so its speed is one job's; NZBGet tells no job's speed: a
 job's is what it took over the time it spent downloading. Their jobs are listed in **Transfers** as
-torrents are, downloading or paused, never seeding, with no ratio and no tracker; they send nothing,
+torrents are, queued, downloading, paused or processing, never seeding, with no ratio and no tracker. They send nothing,
 have no finished torrent (no seed cleanup, no *Free up space*, no torrent on a title's page) and no
 *Not connectable* alert. NZBGet counts what it took for the **Transfer readings**; SABnzbd counts
 nothing Quai reads. A download client takes a login, which it may do without, where the other
@@ -419,7 +419,11 @@ after a confirmation (not rTorrent's, which deletes no file); a long press offer
 A row of a **title's torrents** opens it on that title's alone, a chip taking the title off.
 In a home with Usenet and several download clients, a client's **Service tile** opens Transfers on
 that instance alone, its chip taken off to see them all. A list of Usenet jobs alone says *All*,
-*Downloading* and *Paused*, with no upload speed, seeding or ratio. Jobs and torrents together
+*Downloading*, *Processing* and *Paused*, with no upload speed, seeding or ratio.
+A **job stage** says what a Usenet client does now. *Queued* waits to download. *Processing*
+starts once the client has the files, including the wait to process them, and ends when it
+finishes or fails. A processing job has no actions. Its percentage, when known, is the current
+stage's alone. SABnzbd lists these jobs in history, NZBGet in the queue. Jobs and torrents together
 are counted as transfers. With
 a Quai Home before 3.46.0, the tile and those rows open nothing.
 _Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic

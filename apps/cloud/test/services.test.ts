@@ -113,6 +113,7 @@ const readsOfApp = {
   beforeSubtitles: `${appReads.downloadClients},${appReads.mediaServers},${appReads.vpn}`,
   beforeMaintainerr: allButOne(appReads.maintainerr),
   beforeSpotarr: allButOne(appReads.spotarr),
+  beforeJobStages: allButOne(appReads.jobStages),
   beforeUsenet: allButOne(appReads.usenetClients)
 } as const
 
@@ -711,6 +712,108 @@ describe("a home that downloads with SABnzbd", () => {
   // Recorded: one job downloading, one waiting behind it, one paused.
   const sabnzbd = { "sabnzbd GET /api": "sabnzbd/queue.json" }
   const down = Math.round(14534.44 * 1024)
+
+  it.effect("an older iPhone reads the queue without the new fields or a history read", () =>
+    Effect.gen(function*() {
+      const { transfers, home } = yield* phoneOn(
+        { services: ["sabnzbd"], answer: recordedHome(sabnzbd) },
+        "beforeJobStages"
+      )
+      const listed = yield* transfers.torrents()
+      expect(listed.torrents).toHaveLength(3)
+      expect(listed.torrents[1]).not.toHaveProperty("jobStage")
+      expect(listed).not.toHaveProperty("processingUnavailable")
+      expect(home.calls.some(({ path }) => path.includes("mode=history"))).toBe(false)
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("an empty queue can still have a job waiting for processing, then none once it finishes", () =>
+    Effect.gen(function*() {
+      let history = "history-unpacking"
+      const { home, transfers } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) =>
+            path.includes("mode=history")
+              ? { json: fixture(`sabnzbd/${history}.json`) }
+              : { json: { queue: { version: "4.5.5", kbpersec: "0", slots: [] } } }
+        })
+      })
+      yield* transfers.transfers()
+      expect(home.calls.some(({ path }) => path.includes("mode=history"))).toBe(false)
+      const listed = yield* transfers.torrents()
+      expect(listed.torrents).toMatchObject([{
+        hash: "sabnzbd_nzo_qxuqmlqz",
+        jobStage: "waiting",
+        sizeBytes: 750_000_000,
+        removable: false,
+        down: 0
+      }])
+      expect(listed.torrents[0]?.stageProgress).toBeUndefined()
+      history = "history"
+      yield* TestClock.adjust(movingAnswerKeptMs + 1)
+      expect((yield* transfers.torrents()).torrents).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a job in both answers appears once, processing, with no download speed or time left", () =>
+    Effect.gen(function*() {
+      const { home, transfers } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => ({
+            json: fixture(path.includes("mode=history") ? "sabnzbd/history-unpacking.json" : "sabnzbd/queue.json")
+          })
+        })
+      })
+      const { torrents } = yield* transfers.torrents()
+      expect(torrents).toHaveLength(3)
+      const processing = torrents.find((job) => job.hash === "sabnzbd_nzo_qxuqmlqz")
+      expect(processing).toMatchObject({ jobStage: "waiting", down: 0, removable: false })
+      expect(processing?.remainingSeconds).toBeUndefined()
+      for (const action of ["pause", "resume", "remove"] as const) {
+        const refusal = yield* Effect.flip(transfers.act({
+          params: { action },
+          payload: { client: "sabnzbd", hash: "sabnzbd_nzo_qxuqmlqz" }
+        }))
+        expect(refusal._tag).toBe("NotFound")
+      }
+      expect(home.calls.some(({ method }) => method === "POST")).toBe(false)
+      expect(torrents.find((job) => job.hash === "sabnzbd_nzo_upeyb_xo")?.jobStage).toBe("queued")
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("two instances can have the same job id at different stages", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        services: ["sabnzbd", "sabnzbd-2"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => ({
+            json: fixture(path.includes("mode=history") ? "sabnzbd/history.json" : "sabnzbd/queue.json")
+          }),
+          "sabnzbd-2 GET /api": ({ path }) => ({
+            json: fixture(path.includes("mode=history") ? "sabnzbd/history-unpacking.json" : "sabnzbd/queue.json")
+          })
+        })
+      })
+      const listed = yield* transfers.torrents()
+      const jobs = listed.torrents.filter((job) => job.hash === "sabnzbd_nzo_qxuqmlqz")
+      expect(jobs.map((job) => [job.instance?.id, job.jobStage])).toEqual([
+        ["sabnzbd", undefined],
+        ["sabnzbd-2", "waiting"]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a failed processing read keeps the queue and names the instance", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) =>
+            path.includes("mode=history") ? { status: 503 } : { json: fixture("sabnzbd/queue.json") }
+        })
+      })
+      const listed = yield* transfers.torrents()
+      expect(listed.torrents).toHaveLength(3)
+      expect(listed.processingUnavailable).toEqual([{ id: "sabnzbd", name: "SABnzbd" }])
+    }).pipe(Effect.provide(TestApp)))
 
   it.effect("its service tile: its version and its jobs, with no seeding to count", () =>
     Effect.gen(function*() {
