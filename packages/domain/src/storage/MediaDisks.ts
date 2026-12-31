@@ -53,14 +53,28 @@ export const mountOf = (root: string, mounts: DiskSpaces): Mount | undefined => 
   return mounts.filter(inside).sort((left, right) => right.path.length - left.path.length)[0]
 }
 
+/** Sonarr can see a root folder's free space but list only the container's /. Trust the other
+ * service's mount only when both its path and its free space agree with the folder. */
+const rootMount = (root: RootFolders[number], view: DiskView, views: ReadonlyArray<DiskView>) => {
+  const local = mountOf(root.path, view.mounts)
+  const free = root.freeSpace
+  if (local?.path !== "/" || free == null || free <= 0) return local
+  if (Math.abs(local.freeSpace - free) < sameDiskFreeBytes) return local
+  const other = views.find((candidate) => candidate.service !== view.service)
+  const shared = mountOf(root.path, other?.mounts ?? [])
+  if (shared && shared.path !== "/" && Math.abs(shared.freeSpace - free) < sameDiskFreeBytes) return shared
+  // Even without the other service, a folder with more free space than / can hold isn't on /.
+  return free > local.totalSpace ? undefined : local
+}
+
 /** The mounts that hold the media: those of the root folders, else (no root folders) the largest. */
-const mediaMounts = (view: DiskView): ReadonlyArray<Mount> => {
+const mediaMounts = (view: DiskView, views: ReadonlyArray<DiskView>): ReadonlyArray<Mount> => {
   if (view.roots === undefined) {
     const largest = [...view.mounts].sort((left, right) => right.totalSpace - left.totalSpace)[0]
     return largest === undefined || largest.totalSpace <= 0 ? [] : [largest]
   }
   return view.roots.flatMap((root) => {
-    const mount = mountOf(root.path, view.mounts)
+    const mount = rootMount(root, view, views)
     return mount === undefined || mount.totalSpace <= 0 ? [] : [mount]
   })
 }
@@ -99,7 +113,7 @@ const slug = (path: string) => path.toLowerCase().replace(/[^a-z0-9]+/g, "-").re
 export const mediaDisks = (views: ReadonlyArray<DiskView>): ReadonlyArray<MediaDisk> => {
   const found: Array<Found> = []
   for (const view of views) {
-    for (const mount of mediaMounts(view)) {
+    for (const mount of mediaMounts(view, views)) {
       const disk = { freeBytes: mount.freeSpace, totalBytes: mount.totalSpace }
       const known = diskOf(found, view.service, disk)
       if (known === undefined) {

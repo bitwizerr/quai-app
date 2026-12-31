@@ -46,6 +46,7 @@ The app is for living with Quai and shaping it (the home's alerts, each iPhone's
 
 **The app**
 - 🏠 **Home**: what to fix, requests waiting for you, what's coming, the alerts and how full the disk is (tap it for each disk's free space over time, and what freed or filled it). What plays and downloads follows you in a bar above the tabs, like Music's mini player.
+  On the Storage tile, What Fills It uses the combined space of the media disks. Now and Trend follow the fullest disk.
 - 🖥️ **Machine**: a Home tile for the machine Quai Home runs on: its processor, its memory, its temperature and its network, now and
   over the last 24 hours. Add it from the tile gallery; its long press chooses which of them it shows.
 - 🎞️ **Library**: your movies and series with their posters, and what's still missing.

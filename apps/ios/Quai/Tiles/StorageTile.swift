@@ -98,8 +98,8 @@ struct StorageFills: Equatable {
         return seedingOnly > 0 ? library + [seeding] : library
     }
 
-    /// Each part's share of the bar, which is the disk: of `totalBytes`, or of what they add up to
-    /// when that is more (a home with several disks: the tile's is only the fullest).
+    /// Each part's share of the media disks. Keep the bar within its track even if the
+    /// library reports more bytes than the available disk readings cover.
     func shares(of totalBytes: Double) -> [Double] {
         let whole = max(totalBytes, movies + series + seedingOnly)
         return parts.map { whole > 0 ? $0.bytes / whole : 0 }
@@ -136,6 +136,23 @@ struct FillsBar: View {
     }
 }
 
+extension Components.Schemas.Library {
+    /// What Fills It counts titles across all media disks. Now and Trend follow the fullest.
+    func disk(for tile: HomeTile) -> Components.Schemas.DiskSpace? {
+        tile == .storageFills ? mediaDiskSpace ?? disk : disk
+    }
+
+    /// Keep both readings in step when the Storage screen or the trend reads the disks again.
+    mutating func updateDisks(_ storage: Components.Schemas.Storage) {
+        guard let fullest = storage.fullestNow else { return }
+        disk = fullest
+        mediaDiskSpace = storage.disks.count > 1 ? .init(
+            freeBytes: storage.disks.reduce(0) { $0 + $1.freeBytes },
+            totalBytes: storage.disks.reduce(0) { $0 + $1.totalBytes }
+        ) : nil
+    }
+}
+
 extension Components.Schemas.Storage {
     /// The fullest disk as just read, for the Home's tile; nil when a service didn't answer (its
     /// disks show their last reading) or there is no disk.
@@ -167,11 +184,23 @@ struct StorageTile: View {
         if small, let fills { smallFills(fills) } else if small { smallBody } else { largeBody }
     }
 
-    /// Small, what fills it: the bar, then each part on its line.
+    /// The uncolored part of the bar can include files outside the library.
+    private var freeSpace: String { String(localized: "\(reading.free) free") }
+
+    /// Small, what fills it: free space, the bar, then each part on its line.
     private func smallFills(_ fills: StorageFills) -> some View {
         SquareTile {
             TileHeader(title: String(localized: "Storage"), systemImage: "internaldrive.fill", color: color)
             Spacer(minLength: 8)
+            ViewThatFits(in: .vertical) {
+                Text(freeSpace)
+                    .font(TileFont.captionEmphasized)
+                    .foregroundStyle(TileInk.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .padding(.bottom, 6)
+                Color.clear.frame(height: 0)
+            }
             TileDrawing { FillsBar(parts: fills.parts, shares: fills.shares(of: reading.totalBytes), drawn: $0) }
             VStack(spacing: 4) {
                 ForEach(fills.parts) { part in
@@ -196,7 +225,7 @@ struct StorageTile: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Storage")
-        .accessibilityValue(fills.spoken)
+        .accessibilityValue("\(freeSpace), \(fills.spoken)")
         .accessibilityHint("Opens Storage: the disks over time")
     }
 

@@ -99,6 +99,30 @@ describe("media disks", () => {
     ])
   })
 
+  it("a shared path alone cannot move a root folder off its own disk", () => {
+    const radarr: DiskView = {
+      service: "radarr",
+      mounts: [mount("/data", tera, 2 * tera)],
+      roots: [{ path: "/data/movies" }]
+    }
+    const system = mount("/", 80e9, 100e9)
+    for (const freeSpace of [null, system.freeSpace, 70e9]) {
+      const disks = mediaDisks([radarr, {
+        service: "sonarr",
+        mounts: [system],
+        roots: [{ path: "/data/tv", freeSpace }]
+      }])
+      expect(disks.map((disk) => disk.name)).toEqual(["Movies", "Shows"])
+    }
+    const missing: DiskView = {
+      service: "sonarr",
+      mounts: [system],
+      roots: [{ path: "/data2/tv", freeSpace: tera }]
+    }
+    expect(mediaDisks([radarr, missing]).map((disk) => disk.name)).toEqual(["Movies"])
+    expect(mediaDisks([missing])).toEqual([])
+  })
+
   it("without root folders (an older Quai Home, or they didn't answer), the largest disk holds the media", () => {
     expect(mediaDisks([{ service: "radarr", mounts: fixture("radarr/diskspace.json") as never }])).toEqual([{
       id: "d1800360124416",
@@ -390,6 +414,31 @@ describe("a disk's readings end now", () => {
 })
 
 describe("GET /api/storage", () => {
+  it.effect("Sonarr lists only / but its root folders agree with Radarr's two media mounts", () =>
+    Effect.gen(function*() {
+      const system = mount("/", 80e9, 100e9)
+      const first = mount("/data", 3 * tera, 16 * tera)
+      const second = mount("/data2", tera, 16 * tera)
+      const { api } = yield* phoneOn({
+        answer: recordedHome({
+          "radarr GET /api/v3/diskspace": { json: [system, first, second] },
+          "radarr GET /api/v3/rootfolder": { json: [{ path: "/data/movies" }, { path: "/data2/movies" }] },
+          "sonarr GET /api/v3/diskspace": { json: [system] },
+          "sonarr GET /api/v3/rootfolder": {
+            json: [
+              { path: "/data2/tv", freeSpace: second.freeSpace },
+              { path: "/data/tv", freeSpace: first.freeSpace - 1e8 }
+            ]
+          }
+        })
+      })
+      const { disks } = yield* api.storage.storage({ query: {} })
+      expect(disks.map(({ name, totalBytes, freeBytes }) => [name, totalBytes, freeBytes])).toEqual([
+        ["Movies · Shows", 16 * tera, tera],
+        ["Movies · Shows", 16 * tera, 3 * tera]
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("each media disk now, with its hourly readings and its marks, the fullest first", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(now - 2 * hour)

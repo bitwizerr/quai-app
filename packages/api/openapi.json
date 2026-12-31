@@ -13696,6 +13696,9 @@
           "disk": {
             "$ref": "#/components/schemas/DiskSpace"
           },
+          "mediaDiskSpace": {
+            "$ref": "#/components/schemas/DiskSpace"
+          },
           "unavailable": {
             "type": "array",
             "items": {
