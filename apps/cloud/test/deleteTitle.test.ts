@@ -216,6 +216,11 @@ const phoneOn = (
       deletion: (id: string) => library.deletion({ params: { id } }),
       remove: (id: string, torrents: ReadonlyArray<string> = [], keepForNextSeasons = false) =>
         library.delete({ params: { id }, payload: { torrents: [...torrents], keepForNextSeasons } }),
+      removeKeptInSeerr: (id: string, torrents: ReadonlyArray<string> = []) =>
+        library.delete({
+          params: { id },
+          payload: { torrents: [...torrents], keepForNextSeasons: false, keepInSeerr: true }
+        }),
       /** The writes, in order. */
       writes: () =>
         home.calls.filter((call) => call.method !== "GET").map((call) => `${call.service} ${call.method} ${call.path}`)
@@ -649,6 +654,42 @@ describe("POST /api/library/:id/delete", () => {
       expect(yield* toFix()).toHaveLength(1)
       yield* remove("movie:12")
       expect(yield* toFix()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("kept in Seerr: out of the library with its torrents, Seerr neither read nor written", () =>
+    Effect.gen(function*() {
+      const { home, removeKeptInSeerr, writes } = yield* phoneOn()
+      expect(yield* removeKeptInSeerr("movie:12", [grabbed, crossSeed])).toEqual({ spaceBack: 100, notFollowed: [] })
+      expect(writes()).toEqual([deleteMovie, deleteTorrents])
+      expect(home.calls.filter((call) => call.path === "/api/v1/movie/693134")).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a whole series kept in Seerr leaves Sonarr all the same", () =>
+    Effect.gen(function*() {
+      const kept = yield* phoneOn()
+      expect((yield* kept.removeKeptInSeerr("series:3")).notFollowed).toEqual([])
+      expect(kept.writes()).toEqual([deleteSeries])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("without files, refused to stay in Seerr, which would never mark it as deleted: nothing goes", () =>
+    Effect.gen(function*() {
+      const { removeKeptInSeerr, writes } = yield* phoneOn({ "radarr GET /api/v3/moviefile": { json: [] } })
+      const refused = yield* Effect.flip(removeKeptInSeerr("movie:12"))
+      expect(refused).toMatchObject({
+        _tag: "CantDelete",
+        message: "It has no file any more: kept in Seerr, it would stay requested"
+      })
+      expect(inLanguage(refused.message, "fr")).toBe(
+        "Ce titre n'a plus de fichier\u00a0: gardé dans Seerr, il y resterait demandé"
+      )
+      expect(writes()).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("kept in Seerr, in a home without one: nothing to say", () =>
+    Effect.gen(function*() {
+      const { removeKeptInSeerr, writes } = yield* phoneOn({}, { services: ["radarr", "qbittorrent"] })
+      expect((yield* removeKeptInSeerr("movie:12")).notFollowed).toEqual([])
+      expect(writes()).toEqual([deleteMovie])
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("nothing to drop in Seerr, or no Seerr: nothing to say", () =>

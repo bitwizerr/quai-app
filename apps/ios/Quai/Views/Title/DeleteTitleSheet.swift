@@ -14,7 +14,7 @@ struct TitleToDelete: Identifiable, Equatable {
 
 /// Delete's confirmation, under the title's poster: what becomes of it place by place, its torrents,
 /// and, always in sight at the foot, the choice to leave them seeding or not, none made in advance. A
-/// series can stay in Sonarr for its next seasons.
+/// series can stay in Sonarr for its next seasons, and a title in Seerr with its requests.
 struct DeleteTitleSheet: View {
     let target: TitleToDelete
     /// Once deleted: the page it was opened from closes.
@@ -23,6 +23,8 @@ struct DeleteTitleSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var deletion: TitleDeletion?
     @State private var keeping = false
+    /// Kept from one deletion to the next: a home that wants Seerr's history wants it for every title.
+    @AppStorage(TitleDeletion.keepInSeerrStorageKey) private var keepInSeerr = false
     @State private var asking = Asking()
     /// Why what it would take couldn't be read.
     @State private var failure: String?
@@ -31,6 +33,9 @@ struct DeleteTitleSheet: View {
     @State private var detent = PresentationDetent.medium
 
     private var deleting: Bool { asking.isWaiting }
+    /// A series kept for its next seasons stays in Seerr anyway.
+    private var offersToKeepInSeerr: Bool { deletion?.canStayInSeerr == true && !keeping && connection.keepsDeletedInSeerr }
+    private var staysInSeerr: Bool { offersToKeepInSeerr && keepInSeerr }
     /// The title in the Library, for its poster.
     private var item: LibraryItem? { connection.library?.items.first { $0.id == target.titleId ?? target.id } }
 
@@ -68,6 +73,8 @@ struct DeleteTitleSheet: View {
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .task(id: target.id) { await load() }
+        .task { if connection.health == nil { await connection.loadHealth() } }
+        .onChange(of: offersToKeepInSeerr) { _, offered in if offered { detent = .large } }
     }
 
     private var header: some View {
@@ -88,20 +95,22 @@ struct DeleteTitleSheet: View {
 
     @ViewBuilder private func details(_ deletion: TitleDeletion) -> some View {
         GroupedSection {
-            ForEach(deletion.fates(keeping: keeping)) { fate in
+            ForEach(deletion.fates(keeping: keeping, staysInSeerr: staysInSeerr)) { fate in
                 ListRow(title: fate.place, systemImage: fate.symbol, iconColor: fate.goes ? Palette.alert : Palette.ok, value: fate.outcome)
             }
         }
         .animation(.smooth(duration: 0.25), value: keeping)
+        .animation(.smooth(duration: 0.25), value: staysInSeerr)
         if deletion.nextSeasons {
             GroupedSection(footer: String(localized: "What aired isn't downloaded again; what airs from now on is.")) {
-                Toggle(isOn: $keeping) {
-                    Text("Keep for next seasons").font(QuaiFont.body).foregroundStyle(Palette.primaryText)
-                }
-                .tint(.quaiAccent)
-                .padding(.horizontal, 14)
-                .rowHeight(52)
-                .accessibilityIdentifier("keep-for-next-seasons")
+                ToggleRow(title: String(localized: "Keep for next seasons"), isOn: $keeping)
+                    .accessibilityIdentifier("keep-for-next-seasons")
+            }
+        }
+        if offersToKeepInSeerr {
+            GroupedSection {
+                ToggleRow(title: String(localized: "Keep in Seerr"), isOn: $keepInSeerr)
+                    .accessibilityIdentifier("keep-in-seerr")
             }
         }
         if !deletion.torrents.isEmpty {
@@ -169,7 +178,7 @@ struct DeleteTitleSheet: View {
 
     private func delete(_ torrents: [String]) {
         asking.run {
-            try await connection.deleteTitle(target.id, torrents: torrents, keepForNextSeasons: keeping)
+            try await connection.deleteTitle(target.id, torrents: torrents, keepForNextSeasons: keeping, keepInSeerr: staysInSeerr)
         } then: { outcome in
             if outcome.notFollowed.isEmpty { close() } else { notFollowed = outcome.notFollowed }
         }
