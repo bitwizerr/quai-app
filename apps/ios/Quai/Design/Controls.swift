@@ -1,33 +1,8 @@
 import SwiftUI
 
-/// A round glass button: a sheet's close.
-struct GlassIconButton: View {
-    var systemImage: String
-    var label: String
-    var opening = false
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Group {
-                if opening {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: systemImage)
-                }
-            }
-            .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(Palette.primaryText)
-            .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: Circle())
-        .accessibilityLabel(label)
-        .disabled(opening)
-    }
-}
-
-/// A full-width capsule button: the accent one for the main action, raised for the others.
+/// A full-width capsule button: the accent one for the main action, a tile's color for the others: they sit on
+/// the page itself, where `raised`, made for a tile, all but disappears on a light screen. Their thin line is for
+/// those that float over a list, whose rows are of that same color.
 struct PillButtonStyle: ButtonStyle {
     var prominent = true
     /// What can't be undone: red.
@@ -39,11 +14,12 @@ struct PillButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(ink)
             .background(fill, in: Capsule())
+            .overlay { if !prominent, !destructive { Capsule().strokeBorder(Palette.outline) } }
             .opacity(configuration.isPressed ? 0.8 : 1)
     }
 
     private var ink: Color { destructive ? Palette.inkOnDeep : prominent ? Palette.onAccent : Palette.primaryText }
-    private var fill: Color { destructive ? Palette.alert : prominent ? Palette.accent : Palette.raised }
+    var fill: Color { destructive ? Palette.alert : prominent ? Palette.accent : Palette.tile }
 }
 
 /// A title's tick in a list where several are picked.
