@@ -146,10 +146,7 @@ extension Components.Schemas.Library {
     mutating func updateDisks(_ storage: Components.Schemas.Storage) {
         guard let fullest = storage.fullestNow else { return }
         disk = fullest
-        mediaDiskSpace = storage.disks.count > 1 ? .init(
-            freeBytes: storage.disks.reduce(0) { $0 + $1.freeBytes },
-            totalBytes: storage.disks.reduce(0) { $0 + $1.totalBytes }
-        ) : nil
+        mediaDiskSpace = storage.mediaDiskSpace
     }
 }
 

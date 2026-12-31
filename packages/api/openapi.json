@@ -12620,6 +12620,9 @@
               "$ref": "#/components/schemas/StorageDisk"
             }
           },
+          "mediaDiskSpace": {
+            "$ref": "#/components/schemas/DiskSpace"
+          },
           "unavailable": {
             "type": "array",
             "items": {
@@ -12631,6 +12634,22 @@
           "period",
           "disks",
           "unavailable"
+        ],
+        "additionalProperties": false
+      },
+      "DiskSpace": {
+        "type": "object",
+        "properties": {
+          "freeBytes": {
+            "type": "number"
+          },
+          "totalBytes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "freeBytes",
+          "totalBytes"
         ],
         "additionalProperties": false
       },
@@ -13712,22 +13731,6 @@
         "required": [
           "items",
           "unavailable"
-        ],
-        "additionalProperties": false
-      },
-      "DiskSpace": {
-        "type": "object",
-        "properties": {
-          "freeBytes": {
-            "type": "number"
-          },
-          "totalBytes": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "freeBytes",
-          "totalBytes"
         ],
         "additionalProperties": false
       },

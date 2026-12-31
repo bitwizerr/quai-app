@@ -842,8 +842,8 @@ can be told from a grab. Shown in the app's **Storage** screen, opened from the 
 _Avoid_: disk history (history is the *arr's)
 
 **Media disk**. A disk that holds a Radarr or Sonarr root folder. Two mounts of the same size and
-free space are one disk. When a service lists only the container's root for a folder, the other
-service's mount can identify its disk if the path and free space agree. What Fills It uses the
+free space are one disk. When a service misses a folder's mount, the other service's more
+specific mount can identify its disk if the path and free space agree. What Fills It uses the
 combined space of the media disks (`mediaDiskSpace`). The disk low alert and the disk readings
 are per media disk.
 

@@ -43,7 +43,8 @@ struct StorageTests {
         other.freeBytes = 1.5e12
         var library = Components.Schemas.Library(items: [], disk: .init(freeBytes: 1, totalBytes: 2), unavailable: [])
         #expect(library.disk(for: .storageFills) == library.disk)
-        library.updateDisks(.init(period: ._7d, disks: [fullest, other], unavailable: []))
+        let combined = Components.Schemas.DiskSpace(freeBytes: 2.29e12, totalBytes: 3.92e12)
+        library.updateDisks(.init(period: ._7d, disks: [fullest, other], mediaDiskSpace: combined, unavailable: []))
         #expect(library.disk(for: .storageFills) == .init(freeBytes: 2.29e12, totalBytes: 3.92e12))
         #expect(library.disk(for: .storage) == .init(freeBytes: 7.9e11, totalBytes: 1.96e12))
         #expect(library.disk(for: .storageTrend) == library.disk)

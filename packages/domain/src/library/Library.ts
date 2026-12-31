@@ -60,7 +60,7 @@ import {
 } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
-import { type MediaDisk, readMediaDisks } from "../storage/MediaDisks.ts"
+import { combinedSpace, readMediaDisks } from "../storage/MediaDisks.ts"
 import { AddedToPick } from "./AddedToPick.ts"
 import {
   Added,
@@ -117,19 +117,6 @@ const downloading = (item: LibraryItem, progress: number | undefined): LibraryIt
 
 const newestFirst = (left: LibraryItem, right: LibraryItem) =>
   (right.addedAt ?? 0) - (left.addedAt ?? 0) || left.title.localeCompare(right.title)
-
-/** Now and Trend follow the fullest disk. What Fills It counts titles across every media disk. */
-const libraryDisks = (disks: ReadonlyArray<MediaDisk>, complete: boolean) => {
-  const fullest = disks[0]
-  if (fullest === undefined) return {}
-  const disk = { freeBytes: fullest.freeBytes, totalBytes: fullest.totalBytes }
-  if (!complete || disks.length === 1) return { disk }
-  const mediaDiskSpace = {
-    freeBytes: disks.reduce((sum, current) => sum + current.freeBytes, 0),
-    totalBytes: disks.reduce((sum, current) => sum + current.totalBytes, 0)
-  }
-  return { disk, mediaDiskSpace }
-}
 
 /** What names a library's answer: the same answer, the same version. */
 export const versionOf = (library: Omit<LibraryList, "version">) =>
@@ -240,7 +227,11 @@ export class Library extends Context.Service<Library, {
               withDownload(seriesKey(show.tvdbId), librarySeries(show, webUrls.sonarr))
             )
           ].sort(newestFirst)
-          const library = { items, ...libraryDisks(media.disks, media.unavailable.length === 0), unavailable }
+          const fullest = media.disks[0]
+          const disk = fullest === undefined
+            ? undefined
+            : { freeBytes: fullest.freeBytes, totalBytes: fullest.totalBytes }
+          const library = { items, ...(disk === undefined ? {} : { disk }), ...combinedSpace(media), unavailable }
           return { ...library, version: versionOf(library) }
         })
 

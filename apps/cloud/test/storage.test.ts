@@ -99,6 +99,35 @@ describe("media disks", () => {
     ])
   })
 
+  it("either service can supply a missing mount beneath the other's parent folder", () => {
+    const parent = mount("/library", 5e11, 4 * tera)
+    const child = mount("/library/archive", tera, 2 * tera)
+    const films = { path: "/library/archive/films", freeSpace: tera }
+    const shows: DiskView = {
+      service: "sonarr",
+      mounts: [parent, child],
+      roots: [{ path: "/library/archive/series" }]
+    }
+    for (const mounts of [[parent], []]) {
+      const movies: DiskView = { service: "radarr", mounts, roots: [films] }
+      const disks = mediaDisks([shows, movies])
+      expect(disks.map((disk) => [disk.name, disk.totalBytes])).toEqual([["Movies · Shows", 2 * tera]])
+    }
+    // A container can also have its own files at that path. Its matching reading wins.
+    const own = { ...films, freeSpace: parent.freeSpace }
+    const disks = mediaDisks([shows, { service: "radarr", mounts: [parent], roots: [own] }])
+    expect(disks.map((disk) => disk.name)).toEqual(["Movies", "Shows"])
+
+    // A trailing slash doesn't make the other container's path more specific.
+    const samePath = { ...child, path: "/library/" }
+    expect(
+      mediaDisks([
+        { ...shows, mounts: [samePath] },
+        { service: "radarr", mounts: [parent], roots: [films] }
+      ]).map((disk) => disk.name)
+    ).toEqual(["Movies", "Shows"])
+  })
+
   it("a full shared mount still holds shows when the folder has zero bytes free", () => {
     const disks = mediaDisks([
       { service: "radarr", mounts: [mount("/data", 0, 2 * tera)], roots: [{ path: "/data/movies" }] },
@@ -459,7 +488,8 @@ describe("GET /api/storage", () => {
           }
         })
       })
-      const { disks } = yield* api.storage.storage({ query: {} })
+      const { disks, mediaDiskSpace } = yield* api.storage.storage({ query: {} })
+      expect(mediaDiskSpace).toEqual({ freeBytes: 4 * tera, totalBytes: 32 * tera })
       expect(disks.map(({ name, totalBytes, freeBytes }) => [name, totalBytes, freeBytes])).toEqual([
         ["Movies · Shows", 16 * tera, tera],
         ["Movies · Shows", 16 * tera, 3 * tera]
@@ -540,6 +570,7 @@ describe("GET /api/storage", () => {
       yield* documents.put("storage/readings/d9/2026-11", { readings: [[now - 3 * day, 300], [now - day, 200]] })
 
       const week = yield* api.storage.storage({ query: { period: "7d" } })
+      expect(week.mediaDiskSpace).toBeUndefined()
       expect(week.unavailable).toEqual(["radarr"])
       expect(week.disks.map((disk) => [disk.id, disk.freeBytes, disk.low, disk.readings.length])).toEqual([
         ["d9", 200, false, 2]
