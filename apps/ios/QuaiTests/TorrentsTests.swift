@@ -191,20 +191,75 @@ struct TorrentsTests {
         #expect(try torrent("Cosmos Laundromat").wrappingName == "Cosmos Laundromat")
     }
 
+    @Test func transfersGoByTheConfiguredClientsEvenWithAnEmptyQueue() {
+        let sab = ServiceState(service: .sabnzbd, answers: false)
+        let nzb = ServiceState(service: .nzbget, answers: true)
+        let torrent = ServiceState(service: .qbittorrent, answers: true)
+        let jobs = TransferKind([sab, nzb, .init(service: .sonarr, answers: true)])
+        #expect(jobs == .jobs)
+        #expect(jobs.filters == [.all, .downloading, .stopped])
+        #expect(!jobs.sorts.contains(.ratio))
+        #expect(jobs.sort(.ratio) == .activity)
+        #expect(jobs.sort(.size) == .size)
+        #expect([Torrent]().summary(for: jobs) == "0 jobs · ↓ \(Format.speed(0))")
+        #expect(TorrentFilter.all.noneLine(kind: jobs) == "The queue is empty.")
+        #expect(TorrentFilter.stopped.noneLine(kind: jobs) == "Nothing is paused.")
+        #expect(TorrentFilter.all.noneLine(search: " dune ", kind: jobs) == "No job matches “dune”.")
+        #expect(TransferKind([torrent]) == .torrents)
+        #expect(TransferKind([sab, torrent]) == .mixed)
+        for kind in [TransferKind.torrents, .mixed] {
+            #expect(kind.filters == TorrentFilter.allCases)
+            #expect(kind.sorts == TorrentSort.allCases)
+            #expect(kind.sort(.ratio) == .ratio)
+        }
+    }
+
+    @Test func beforeServicesAnswerTransfersGoesByTheClientsItCanSee() throws {
+        var job = try torrent("One", "downloading")
+        job.client = .nzbget
+        #expect(TransferKind([], read: .init(torrents: [job], unavailable: [])) == .jobs)
+        #expect(TransferKind([], read: .init(torrents: [job], unavailable: [.deluge])) == .mixed)
+        #expect(TransferKind([], read: .init(torrents: [], unavailable: [.sabnzbd])) == .jobs)
+        #expect(TransferKind([], read: .init(torrents: [], unavailable: [])) == .mixed)
+        let other = try torrent("Two")
+        #expect(TransferKind([], read: .init(torrents: [other], unavailable: [])) == .torrents)
+    }
+
+    @Test func aServiceTileKeepsOnlyItsInstancesJobs() throws {
+        let client = ServiceState(service: .sabnzbd, instance: .init(id: "sabnzbd-2", name: "Second"), answers: true)
+        var first = try torrent("One", "downloading", speeds: [500, 0])
+        first.client = .sabnzbd
+        var second = first
+        second.instance = client.instance
+        second.down = 1500
+        let all = try [first, second, torrent("Two", speeds: [0, 200])]
+        #expect(all.of(client) == [second])
+        #expect(all.of(.init(service: .sabnzbd, answers: true)) == [first])
+        #expect(all.of(nil) == all)
+        #expect(all.of(client).summary(for: .jobs) == "1 job · ↓ \(Format.speed(1500))")
+        #expect(all.summary(for: .mixed) == "3 transfers · ↓ \(Format.speed(2000)) · ↑ \(Format.speed(200))")
+        #expect(first.actions == [.pause, .remove])
+        #expect(first.detail(namesClient: false) == Format.bytes(1000))
+    }
+
     @Test func theHeaderCountsThemAndAddsTheirSpeedsUp() throws {
         let all = try [torrent("A", speeds: [1000, 200]), torrent("B", speeds: [500, 0])]
-        #expect(all.summary == "2 torrents · ↓ \(Format.speed(1500)) · ↑ \(Format.speed(200))")
-        #expect(try [torrent("A")].summary == "1 torrent · ↓ \(Format.speed(0)) · ↑ \(Format.speed(0))")
-        #expect([Torrent]().summary == "0 torrents · ↓ \(Format.speed(0)) · ↑ \(Format.speed(0))")
+        #expect(all.summary(for: .torrents) == "2 torrents · ↓ \(Format.speed(1500)) · ↑ \(Format.speed(200))")
+        #expect(try [torrent("A")].summary(for: .torrents) == "1 torrent · ↓ \(Format.speed(0)) · ↑ \(Format.speed(0))")
+        #expect([Torrent]().summary(for: .torrents) == "0 torrents · ↓ \(Format.speed(0)) · ↑ \(Format.speed(0))")
     }
 
     @Test func aDownloadClientThatDidntAnswerIsSaid() throws {
         let read = { (json: String) in try JSONDecoder().decode(Torrents.self, from: Data(json.utf8)) }
-        #expect(try read(#"{"torrents":[],"unavailable":[]}"#).unavailableLine == nil)
-        #expect(try read(#"{"torrents":[],"unavailable":["deluge"]}"#).unavailableLine
+        #expect(try read(#"{"torrents":[],"unavailable":[]}"#).unavailableLine() == nil)
+        #expect(try read(#"{"torrents":[],"unavailable":["deluge"]}"#).unavailableLine()
             == "Deluge didn't answer: the torrents it has aren't shown.")
+        let silent = try read(#"{"torrents":[],"unavailable":["sabnzbd"],"unavailableNames":["Second"]}"#)
+        #expect(silent.unavailableLine() == "Second didn't answer.")
+        #expect(silent.unavailableLine(for: .init(service: .sabnzbd, answers: true)) == nil)
+        #expect(silent.unavailableLine(for: .init(service: .sabnzbd, instance: .init(id: "sabnzbd-2", name: "Second"), answers: false)) == "Second didn't answer.")
         // Two instances of one client: each by its name.
-        #expect(try read(#"{"torrents":[],"unavailable":["qbittorrent"],"unavailableNames":["Local","Seedbox"]}"#).unavailableLine
+        #expect(try read(#"{"torrents":[],"unavailable":["qbittorrent"],"unavailableNames":["Local","Seedbox"]}"#).unavailableLine()
             == "Local, Seedbox didn't answer: the torrents they have aren't shown.")
     }
 

@@ -48,6 +48,23 @@ struct ServiceTileTests {
         }
     }
 
+    @Test func aDownloadClientsFigureCountsJobsOnUsenetAndTorrentsElsewhere() {
+        for client: Components.Schemas.Service in [.sabnzbd, .nzbget] {
+            for count in [0.0, 1, 3] {
+                let item = state(client, figures: [.init(what: "torrents", count: count), .init(what: "size", bytes: 1000)])
+                let reading = ServiceTileReading(item, vpn: nil)
+                #expect(reading.caption == (count == 1 ? "job in queue" : "jobs in queue"))
+                #expect(reading.lines == [Line(label: "Size", value: Format.bytes(1000))])
+            }
+        }
+        for client: Components.Schemas.Service in [.qbittorrent, .transmission, .deluge, .rtorrent] {
+            let item = state(client, figures: [.init(what: "torrents", count: 2), .init(what: "seeding", count: 1)])
+            let reading = ServiceTileReading(item, vpn: nil)
+            #expect(reading.caption == "torrents")
+            #expect(reading.lines == [Line(label: "Seeding", value: "1")])
+        }
+    }
+
     @Test func oneOfSomethingIsSaidInTheSingular() {
         #expect(ServiceTileReading(state(.radarr, figures: [.init(what: "movies", count: 1)]), vpn: nil).caption == "movie")
         #expect(ServiceTileReading(state(.radarr, figures: [.init(what: "movies", count: 0)]), vpn: nil).caption == "movies")

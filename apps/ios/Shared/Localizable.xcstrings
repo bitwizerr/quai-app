@@ -121,6 +121,16 @@
         }
       }
     },
+    "%@ didn't answer." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a pas répondu."
+          }
+        }
+      }
+    },
     "%@ didn't answer: its disks show their last reading. Pull to try again." : {
       "localizations" : {
         "fr" : {
@@ -627,6 +637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ dus"
+          }
+        }
+      }
+    },
+    "%@ paused" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en pause"
           }
         }
       }
@@ -1704,6 +1724,46 @@
         }
       }
     },
+    "%lld jobs" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld job"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jobs"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tâche"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tâches"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld let go" : {
       "localizations" : {
         "en" : {
@@ -2383,6 +2443,46 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld torrents en seed"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld transfers" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld transfer"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld transfers"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld transfert"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld transferts"
                 }
               }
             }
@@ -3544,6 +3644,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anime"
+          }
+        }
+      }
+    },
+    "Can't pause the job" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de mettre la tâche en pause"
+          }
+        }
+      }
+    },
+    "Can't read the transfers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les transferts"
+          }
+        }
+      }
+    },
+    "Can't remove the job" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de supprimer la tâche"
+          }
+        }
+      }
+    },
+    "Can't resume the job" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de reprendre la tâche"
+          }
+        }
+      }
+    },
+    "Jobs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tâches"
+          }
+        }
+      }
+    },
+    "No job matches “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune tâche ne correspond à « %@ »."
+          }
+        }
+      }
+    },
+    "No jobs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune tâche"
+          }
+        }
+      }
+    },
+    "No transfer matches “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun transfert ne correspond à « %@ »."
+          }
+        }
+      }
+    },
+    "No transfers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun transfert"
+          }
+        }
+      }
+    },
+    "Nothing is paused." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est en pause."
+          }
+        }
+      }
+    },
+    "Opens Transfers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Transferts"
+          }
+        }
+      }
+    },
+    "Search jobs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher des tâches"
+          }
+        }
+      }
+    },
+    "Search transfers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher des transferts"
+          }
+        }
+      }
+    },
+    "The queue is empty." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La file d’attente est vide."
+          }
+        }
+      }
+    },
+    "There are no transfers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a aucun transfert."
+          }
+        }
+      }
+    },
+    "Transfers, down %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferts, réception %@"
           }
         }
       }
@@ -5204,6 +5464,22 @@
         }
       }
     },
+    "Downloading.transfers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réception"
+          }
+        }
+      }
+    },
     "Downloads" : {
       "localizations" : {
         "fr" : {
@@ -6772,6 +7048,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mémoire"
+          }
+        }
+      }
+    },
+    "job in queue" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tâche"
+          }
+        }
+      }
+    },
+    "jobs in queue" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tâches"
           }
         }
       }
@@ -13348,6 +13644,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "aujourd'hui"
+          }
+        }
+      }
+    },
+    "took %@ in 24 hours" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ reçus en 24 heures"
           }
         }
       }

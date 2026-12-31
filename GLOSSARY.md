@@ -364,7 +364,7 @@ _Avoid_: filter, customize, columns
 **Service tile** (`ServiceTile`, `services:radarr`). One service, or one **instance** of it (`services:qbittorrent-2`), on the Home, a view of the Services tile: a
 small tile in the service's color with its version (the later one it can be updated to, in green with an arrow),
 one figure and two lines more, from what the service says of itself (`ServiceFigure`: Radarr's movies, wanted
-and size; a download client's torrents, seeding and size; a media server's movies, series and episodes…). None
+and size; a torrent client's torrents, seeding and size, a Usenet client's jobs in queue and size; a media server's movies, series and episodes…). None
 of it is live: no speed, nothing playing. *Down* and since when, for a service that doesn't answer; *Up*, for one
 that says nothing of itself (Silo); Gluetun's shows where its VPN comes out, its address and its port. Read with
 the Services tile, in the same call. It opens the Services screen; a download client's opens **Transfers**
@@ -416,7 +416,11 @@ tracker; sorted by activity
 (what comes down first, then what goes up) until the iPhone chooses another order; followed too.
 A swipe right on a torrent *pauses* it or *resumes* it, a swipe left *removes* it from its client with its files,
 after a confirmation (not rTorrent's, which deletes no file); a long press offers the same. A removal is in the journal.
-A row of a **title's torrents** opens it on that title's alone, a chip taking the title off. With
+A row of a **title's torrents** opens it on that title's alone, a chip taking the title off.
+In a home with Usenet and several download clients, a client's **Service tile** opens Transfers on
+that instance alone, its chip taken off to see them all. A list of Usenet jobs alone says *All*,
+*Downloading* and *Paused*, with no upload speed, seeding or ratio. Jobs and torrents together
+are counted as transfers. With
 a Quai Home before 3.46.0, the tile and those rows open nothing.
 _Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic
 

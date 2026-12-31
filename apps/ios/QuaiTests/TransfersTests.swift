@@ -40,6 +40,27 @@ struct TransfersTests {
         #expect(Counts(downloading: 0, seeding: 0, stopped: 0).line(locale: english) == "0 downloading · 0 seeding · 0 stopped")
     }
 
+    @Test func aServiceTileOnlyNarrowsTransfersWhenThereAreSeveralClientsIncludingUsenet() {
+        let sab = ServiceState(service: .sabnzbd, answers: true)
+        let other = ServiceState(service: .nzbget, answers: false)
+        let torrent = ServiceState(service: .transmission, answers: true)
+        typealias Services = Components.Schemas.ServicesOverview
+        #expect(Services(items: [sab, .init(service: .sonarr, answers: true)]).focusedClient(sab) == nil)
+        #expect(Services(items: [torrent, .init(service: .deluge, answers: true)]).focusedClient(torrent) == nil)
+        #expect(Services(items: [sab, other]).focusedClient(other) == other)
+        #expect(Services(items: [sab, torrent]).focusedClient(sab) == sab)
+        #expect(Services(items: [sab, torrent]).focusedClient(torrent) == torrent)
+    }
+
+    @Test func aHomeWithOnlyUsenetHasNothingToSeedOrSend() {
+        let counts = Components.Schemas.TorrentCounts(downloading: 2, seeding: 0, stopped: 1)
+        #expect(counts.line(kind: .jobs) == "2 downloading · 1 paused")
+        #expect(counts.line(kind: .mixed) == counts.line())
+        let reading = TransfersReading.moving(down: 1000, up: 0)
+        #expect(reading.spoken(for: .jobs) == "Transfers, down \(Format.speed(1000))")
+        #expect(reading.spoken(for: .mixed) == reading.spoken)
+    }
+
     @Test func aQuaiHomeThatDoesntCountTheTorrentsLeavesThemOut() {
         #expect(transfers(down: 12_400_000).counts == nil)
     }

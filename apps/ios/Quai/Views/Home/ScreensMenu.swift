@@ -59,10 +59,10 @@ enum MenuScreen: String, CaseIterable, Identifiable {
         service.isDownloadClient && listsTorrents ? .transfers : .services
     }
 
-    @MainActor @ViewBuilder var view: some View {
+    @MainActor @ViewBuilder func view(client: ServiceState? = nil) -> some View {
         switch self {
         case .upcoming: UpcomingView()
-        case .transfers: TransfersView()
+        case .transfers: TransfersView(client: client)
         case .storage: StorageView()
         case .trackers: TrackersView()
         case .services: ServicesView()

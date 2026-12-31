@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Transfers (GLOSSARY): every torrent of the home's download clients, with what each does now,
+/// Transfers (GLOSSARY): the torrents and Usenet jobs of the home's download clients, with what each does now,
 /// followed (GLOSSARY: Follow) while the screen is shown. Filtered to what downloads, seeds or is
 /// stopped, searched at its foot, sorted from its menu; opened from a title's page, on that title's torrents alone. A swipe
 /// on a torrent pauses it or resumes it, or removes it from its client with its files; its long press offers the same.
@@ -9,6 +9,7 @@ struct TransfersView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(TorrentSort.storageKey) private var sort = TorrentSort.activity
     @State private var filter = TorrentFilter.all
+    @State private var client: ServiceState?
     @State private var focus: TorrentFocus?
     @State private var search = ""
     @FocusState private var searching: Bool
@@ -17,29 +18,52 @@ struct TransfersView: View {
     @State private var asking = Asking()
 
     /// `focus`: the title whose torrents are shown alone, until its chip is taken off.
-    init(focus: TorrentFocus? = nil) { _focus = State(initialValue: focus) }
+    init(focus: TorrentFocus? = nil, client: ServiceState? = nil) {
+        _focus = State(initialValue: focus)
+        _client = State(initialValue: client)
+    }
 
     private var read: Torrents? { connection.torrents }
-    private var torrents: [Torrent] { read?.torrents ?? [] }
+    private var transferKind: TransferKind {
+        if let client { return client.service.isUsenet ? .jobs : .torrents }
+        return TransferKind(connection.services?.items ?? [], read: read)
+    }
+
+    private func searchPrompt(for kind: TransferKind) -> LocalizedStringKey {
+        switch kind {
+        case .torrents: "Search torrents"
+        case .jobs: "Search jobs"
+        case .mixed: "Search transfers"
+        }
+    }
 
     var body: some View {
-        let shown = torrents.shown(filter, focus: focus, search: search, by: sort)
+        let kind = transferKind
+        let torrents = (read?.torrents ?? []).of(client)
+        let shown = torrents.shown(filter, focus: focus, search: search, by: kind.sort(sort))
+        let unavailable = read?.unavailableLine(for: client)
+        let failure = kind == .torrents ? String(localized: "Can't read the torrents") : String(localized: "Can't read the transfers")
         Screen(swipeableRows: true) {
-            ScreenHeader(title: String(localized: "Transfers"), subtitle: read.map(\.torrents.summary)) {
-                MenuCapsule { sortMenu }
+            ScreenHeader(title: String(localized: "Transfers"), subtitle: read == nil ? nil : torrents.summary(for: kind)) {
+                MenuCapsule { sortMenu(for: kind) }
             }
         } content: {
+            if let client {
+                FilterChip(title: client.name) { self.client = nil }
+            }
             if let focus {
                 FilterChip(title: focus.title) { self.focus = nil }
                     .accessibilityIdentifier("torrents-focus")
             }
-            SegmentedPicker(title: String(localized: "Show"), selection: $filter, options: TorrentFilter.allCases, label: \.title)
-            ReadStates(\.torrents, failing: String(localized: "Can't read the torrents"), isEmpty: shown.isEmpty) {
-                if let unavailable = read?.unavailableLine {
+            SegmentedPicker(title: String(localized: "Show"), selection: $filter, options: kind.filters) {
+                kind == .jobs && $0 == .stopped ? String(localized: "Paused") : $0.title
+            }
+            ReadStates(\.torrents, failing: failure, isEmpty: shown.isEmpty && (kind == .torrents || unavailable == nil)) {
+                if let unavailable {
                     ScreenNote(unavailable)
                 }
             } empty: {
-                MessageTile(title: String(localized: "No torrent"), message: filter.noneLine(search: search), systemImage: "arrow.up.arrow.down", color: Palette.transfers)
+                MessageTile(title: kind.emptyTitle, message: filter.noneLine(search: search, kind: kind), systemImage: "arrow.up.arrow.down", color: Palette.transfers)
             }
             if !shown.isEmpty {
                 let namesClient = torrents.namesClient
@@ -53,9 +77,12 @@ struct TransfersView: View {
                 }
             }
         }
+        .onChange(of: kind) { _, kind in
+            if !kind.filters.contains(filter) { filter = .all }
+        }
         .animation(.smooth(duration: 0.3), value: shown.map(\.id))
         .safeAreaInset(edge: .bottom) {
-            SearchField(prompt: "Search torrents", text: $search, focused: $searching)
+            SearchField(prompt: searchPrompt(for: kind), text: $search, focused: $searching)
                 .accessibilityIdentifier("torrents-search")
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.bottom, 8)
@@ -83,7 +110,7 @@ struct TransfersView: View {
 
     /// Asks the torrent's download client, its row dimmed meanwhile; refused, why is said.
     private func act(_ action: TorrentAction, on torrent: Torrent) {
-        asking.run(torrent.id, failing: action.failureTitle) { try await connection.act(action, on: torrent) }
+        asking.run(torrent.id, failing: torrent.isJob ? action.jobFailureTitle : action.failureTitle) { try await connection.act(action, on: torrent) }
     }
 
     /// A torrent's actions, in its swipe or its long press. Remove asks first: swiped, it is red without the
@@ -97,13 +124,14 @@ struct TransfersView: View {
         }
     }
 
-    private var sortMenu: some View {
-        Menu {
-            Picker("Sort by", selection: $sort) {
-                ForEach(TorrentSort.allCases) { Label($0.label, systemImage: $0.systemImage).tag($0) }
+    private func sortMenu(for kind: TransferKind) -> some View {
+        let selection = Binding(get: { kind.sort(sort) }, set: { sort = $0 })
+        return Menu {
+            Picker("Sort by", selection: selection) {
+                ForEach(kind.sorts) { Label($0.label, systemImage: $0.systemImage).tag($0) }
             }
         } label: {
-            MenuIcon(systemImage: "arrow.up.arrow.down", label: String(localized: "Sort by \(sort.label)"))
+            MenuIcon(systemImage: "arrow.up.arrow.down", label: String(localized: "Sort by \(selection.wrappedValue.label)"))
         }
         .accessibilityIdentifier("sort-torrents")
     }
