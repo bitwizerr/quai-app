@@ -35,6 +35,7 @@ struct ServiceTileReading: Equatable {
         "size": Words(one: String(localized: "on disk"), many: String(localized: "on disk"), label: String(localized: "Size")),
         "indexers": Words(one: String(localized: "indexer"), many: String(localized: "indexers"), label: String(localized: "Indexers")),
         "failing": Words(one: String(localized: "failing"), many: String(localized: "failing"), label: String(localized: "Failing")),
+        "jobs": Words(one: String(localized: "job in queue"), many: String(localized: "jobs in queue"), label: String(localized: "Jobs")),
         "torrents": Words(one: "torrent", many: "torrents", label: "Torrents"),
         "seeding": Words(one: String(localized: "seeding"), many: String(localized: "seeding"), label: String(localized: "Seeding")),
         "toAnswer": Words(one: String(localized: "to answer"), many: String(localized: "to answer"), label: String(localized: "To answer")),
@@ -77,7 +78,8 @@ struct ServiceTileReading: Equatable {
         }
         // Each figure the app has words for, as a line; the first one is the tile's figure.
         let known = (item.figures ?? []).compactMap { figure -> (caption: String, line: Line)? in
-            guard let words = Self.words[figure.what], let value = Self.value(of: figure, now: now, calendar: calendar) else { return nil }
+            let what = item.service.isUsenet && figure.what == "torrents" ? "jobs" : figure.what
+            guard let words = Self.words[what], let value = Self.value(of: figure, now: now, calendar: calendar) else { return nil }
             return (figure.count == 1 ? words.one : words.many, Line(label: words.label, value: value))
         }
         guard let first = known.first else {

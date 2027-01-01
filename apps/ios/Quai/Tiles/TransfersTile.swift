@@ -70,6 +70,11 @@ enum TransfersReading: Equatable {
         if case .notAnswering = self { true } else { false }
     }
 
+    func spoken(for kind: TransferKind) -> String {
+        if kind == .jobs, case let .moving(down, _) = self { return String(localized: "Transfers, down \(Format.speed(down))") }
+        return spoken
+    }
+
     /// "Transfers, down 12.4 MB/s, up 1.1 MB/s"
     var spoken: String {
         switch self {
@@ -81,6 +86,12 @@ enum TransfersReading: Equatable {
 }
 
 extension Components.Schemas.ServicesOverview {
+    /// Keep the client's own controls in a home with Usenet. A lone client already has the whole list.
+    func focusedClient(_ item: ServiceState) -> ServiceState? {
+        let clients = items.filter(\.isDownloadClient)
+        return clients.count > 1 && clients.contains(where: \.service.isUsenet) ? item : nil
+    }
+
     /// The home's download clients in a word or two: the only one's name, or how many they are.
     var downloadClients: String? {
         let clients = items.filter(\.isDownloadClient)
@@ -95,11 +106,14 @@ extension Components.Schemas.ServiceState {
 }
 
 extension Components.Schemas.TorrentCounts {
-    /// "2 downloading · 8 seeding · 1 stopped", in Transfers' own filters' words: always the three,
-    /// a state none is in at zero, so the line never changes shape.
-    func line(locale: Locale = .current) -> String {
-        [
-            String(localized: "\(Format.count(downloading, locale: locale)) downloading"),
+    /// The counts in Transfers' own filters' words. Usenet never seeds.
+    func line(kind: TransferKind = .torrents, locale: Locale = .current) -> String {
+        let taking = String(localized: "\(Format.count(downloading, locale: locale)) downloading")
+        if kind == .jobs {
+            return [taking, String(localized: "\(Format.count(stopped, locale: locale)) paused")].joined(separator: " · ")
+        }
+        return [
+            taking,
             String(localized: "\(Format.count(seeding, locale: locale)) seeding"),
             String(localized: "\(Format.count(stopped, locale: locale)) stopped"),
         ]
@@ -203,6 +217,7 @@ struct TransfersTile: View {
     var day: TransfersDay?
     /// "qBittorrent", "2 clients": whose speeds these are; nil until the home's services are read.
     var clients: String?
+    var kind = TransferKind.torrents
 
     private var color: Color { reading.isNotAnswering ? Palette.alert : Palette.transfers }
     private var dotBeats: Bool { follows && !reading.isNotAnswering }
@@ -212,8 +227,17 @@ struct TransfersTile: View {
             if small { smallBody } else { largeBody }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([reading.spoken, whose, small ? nil : counts, drawsDay ? day?.spoken : nil].compactMap(\.self).joined(separator: ", "))
-        .accessibilityHint(opens ? String(localized: "Opens Transfers: every torrent") : "")
+        .accessibilityLabel([reading.spoken(for: kind), whose, small ? nil : counts, spokenDay].compactMap(\.self).joined(separator: ", "))
+        .accessibilityHint(opens ? hint : "")
+    }
+
+    private var hint: String {
+        kind == .torrents ? String(localized: "Opens Transfers: every torrent") : String(localized: "Opens Transfers")
+    }
+
+    private var spokenDay: String? {
+        guard drawsDay, let day else { return nil }
+        return kind == .jobs ? String(localized: "took \(Format.bytes(day.downloaded)) in 24 hours") : day.spoken
     }
 
     /// The day is on the tile, so VoiceOver says it.
@@ -256,7 +280,7 @@ struct TransfersTile: View {
                 .padding(.top, 8)
             Spacer(minLength: 8)
             HStack(spacing: 8) {
-                total(day.sentLine, moves: day.sends)
+                if kind != .jobs { total(day.sentLine, moves: day.sends) }
                 Spacer(minLength: 0)
                 total(day.takenLine, moves: day.takes)
             }
@@ -288,7 +312,7 @@ struct TransfersTile: View {
                 .rolls(with: reading.down)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            under
+            if kind != .jobs || !reading.isMoving { under }
         }
     }
 
@@ -301,7 +325,7 @@ struct TransfersTile: View {
             if reading.isMoving {
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     speed(reading.down, moves: reading.downloads)
-                    speed(reading.up, moves: reading.uploads)
+                    if kind != .jobs { speed(reading.up, moves: reading.uploads) }
                 }
             } else {
                 Text(reading.under)
@@ -322,7 +346,7 @@ struct TransfersTile: View {
     private func largeDay(_ day: TransfersDay) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
-                dayTotal(day.sentLine, color: day.sends ? Palette.ok : TileInk.muted)
+                if kind != .jobs { dayTotal(day.sentLine, color: day.sends ? Palette.ok : TileInk.muted) }
                 Spacer(minLength: 0)
                 dayTotal(day.takenLine, color: day.takes ? Palette.transfers : TileInk.muted)
             }

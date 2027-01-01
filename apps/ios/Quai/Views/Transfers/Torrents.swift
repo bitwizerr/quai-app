@@ -4,6 +4,53 @@ typealias Torrent = Components.Schemas.Torrent
 typealias Torrents = Components.Schemas.Torrents
 typealias TorrentAction = Components.Schemas.TorrentAction
 
+extension Components.Schemas.Service {
+    var isUsenet: Bool { self == .sabnzbd || self == .nzbget }
+}
+
+private func isUsenet(_ client: String) -> Bool {
+    Components.Schemas.Service(rawValue: client)?.isUsenet == true
+}
+
+/// What Transfers lists, even when the clients have nothing in their queues.
+enum TransferKind {
+    case torrents, jobs, mixed
+
+    init(_ services: [ServiceState], read: Torrents? = nil) {
+        var usenet = Set(services.filter(\.isDownloadClient).map(\.service.isUsenet))
+        // Before Services answers, the list also names clients that didn't answer.
+        if usenet.isEmpty, let read {
+            usenet.formUnion(read.torrents.map(\.isJob))
+            usenet.formUnion(read.unavailable.map { isUsenet($0.rawValue) })
+        }
+        if usenet == [true] { self = .jobs }
+        else if usenet == [false] { self = .torrents }
+        else { self = .mixed }
+    }
+
+    var filters: [TorrentFilter] { TorrentFilter.allCases.filter { self != .jobs || $0 != .seeding } }
+    var sorts: [TorrentSort] { TorrentSort.allCases.filter { self != .jobs || $0 != .ratio } }
+
+    /// Keep a saved ratio order for the next time torrents are shown.
+    func sort(_ saved: TorrentSort) -> TorrentSort { sorts.contains(saved) ? saved : .activity }
+
+    func noMatch(_ text: String) -> String {
+        switch self {
+        case .jobs: String(localized: "No job matches “\(text)”.")
+        case .mixed: String(localized: "No transfer matches “\(text)”.")
+        case .torrents: String(localized: "No torrent matches \u{201C}\(text)\u{201D}.")
+        }
+    }
+
+    var emptyTitle: String {
+        switch self {
+        case .torrents: String(localized: "No torrent")
+        case .jobs: String(localized: "No jobs")
+        case .mixed: String(localized: "No transfers")
+        }
+    }
+}
+
 /// What Transfers asks of a torrent, from a swipe on its row or its long press.
 extension TorrentAction {
     var label: String {
@@ -19,6 +66,14 @@ extension TorrentAction {
         case .pause: "pause.fill"
         case .resume: "play.fill"
         case .remove: "trash"
+        }
+    }
+
+    var jobFailureTitle: String {
+        switch self {
+        case .pause: String(localized: "Can't pause the job")
+        case .resume: String(localized: "Can't resume the job")
+        case .remove: String(localized: "Can't remove the job")
         }
     }
 
@@ -40,12 +95,14 @@ enum TorrentFilter: String, CaseIterable, Identifiable {
     case all, downloading, seeding, stopped
     var id: Self { self }
 
-    var title: String {
-        switch self {
-        case .all: String(localized: "All.torrents", defaultValue: "All")
-        case .downloading: String(localized: "Downloading")
-        case .seeding: String(localized: "Seeding")
-        case .stopped: String(localized: "Stopped.torrents", defaultValue: "Stopped")
+    func title(for kind: TransferKind) -> String {
+        switch (self, kind) {
+        case (.all, .jobs): String(localized: "All.jobs", defaultValue: "All")
+        case (.all, _): String(localized: "All.torrents", defaultValue: "All")
+        case (.downloading, _): String(localized: "Downloading")
+        case (.seeding, _): String(localized: "Seeding")
+        case (.stopped, .jobs): String(localized: "Paused")
+        case (.stopped, _): String(localized: "Stopped.torrents", defaultValue: "Stopped")
         }
     }
 
@@ -60,14 +117,17 @@ enum TorrentFilter: String, CaseIterable, Identifiable {
     }
 
     /// What Transfers says when it keeps none, or none the search finds.
-    func noneLine(search: String = "") -> String {
+    func noneLine(search: String = "", kind: TransferKind = .torrents) -> String {
         let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty { return String(localized: "No torrent matches \u{201C}\(text)\u{201D}.") }
-        return switch self {
-        case .all: String(localized: "The download clients have no torrent.")
-        case .downloading: String(localized: "Nothing downloads right now.")
-        case .seeding: String(localized: "Nothing seeds right now.")
-        case .stopped: String(localized: "Nothing is stopped.")
+        if !text.isEmpty { return kind.noMatch(text) }
+        return switch (self, kind) {
+        case (.all, .jobs): String(localized: "The queue is empty.")
+        case (.all, .mixed): String(localized: "There are no transfers.")
+        case (.all, .torrents): String(localized: "The download clients have no torrent.")
+        case (.downloading, _): String(localized: "Nothing downloads right now.")
+        case (.seeding, _): String(localized: "Nothing seeds right now.")
+        case (.stopped, .jobs): String(localized: "Nothing is paused.")
+        case (.stopped, _): String(localized: "Nothing is stopped.")
         }
     }
 }
@@ -125,6 +185,8 @@ extension Torrent: Identifiable {
     /// A hash may be in two download clients, or in two instances (GLOSSARY) of one.
     var id: String { "\(clientId):\(hash)" }
 
+    var isJob: Bool { isUsenet(client.rawValue) }
+
     fileprivate var clientId: String { instance?.id ?? client.rawValue }
     /// The download client that has it, as Quai Home names it. Its service's name is temporary (docs/temporary-code.md):
     /// a Quai Home from before several instances says none.
@@ -162,7 +224,7 @@ extension Torrent: Identifiable {
     func detail(namesClient: Bool, locale: Locale = .current) -> String {
         let parts = [
             Format.bytes(sizeBytes),
-            client == .sabnzbd || client == .nzbget ? nil : String(localized: "ratio \(Format.ratio(ratio, locale: locale))"),
+            isJob ? nil : String(localized: "ratio \(Format.ratio(ratio, locale: locale))"),
             tracker,
             namesClient ? clientName : nil,
         ]
@@ -197,6 +259,16 @@ extension Torrent: Identifiable {
 }
 
 extension [Torrent] {
+    func showsEmptyMessage(for shown: [Torrent], unavailable: String?) -> Bool {
+        shown.isEmpty && (!isEmpty || unavailable == nil)
+    }
+
+    /// A service tile opens one instance, even when another has the same job id.
+    func of(_ client: ServiceState?) -> [Torrent] {
+        guard let client else { return self }
+        return filter { $0.clientId == client.id }
+    }
+
     /// The ones a filter keeps and the search finds, of a title's alone when one is in focus, in the order
     /// chosen. Ties go by name, then by hash: the list never shuffles between two reads.
     func shown(_ filter: TorrentFilter, focus: TorrentFocus? = nil, search: String = "", by sort: TorrentSort) -> [Torrent] {
@@ -211,10 +283,15 @@ extension [Torrent] {
     }
 
     /// "214 torrents · ↓ 12.4 MB/s · ↑ 1.1 MB/s": how many, and what they take and send together.
-    var summary: String {
+    func summary(for kind: TransferKind) -> String {
         let down = reduce(0) { $0 + $1.down }, up = reduce(0) { $0 + $1.up }
-        let torrents = String(localized: "\(count) torrents")
-        return "\(torrents) · ↓ \(Format.speed(down)) · ↑ \(Format.speed(up))"
+        let number = switch kind {
+        case .torrents: String(localized: "\(count) torrents")
+        case .jobs: String(localized: "\(count) jobs")
+        case .mixed: String(localized: "\(count) transfers")
+        }
+        let speeds = kind == .jobs ? "↓ \(Format.speed(down))" : "↓ \(Format.speed(down)) · ↑ \(Format.speed(up))"
+        return "\(number) · \(speeds)"
     }
 
     /// Several download clients have them: each row says which.
@@ -223,10 +300,16 @@ extension [Torrent] {
 
 extension Torrents {
     /// "Deluge didn't answer: the torrents it has aren't shown."; nil when every client answered.
-    var unavailableLine: String? {
+    func unavailableLine(for client: ServiceState? = nil) -> String? {
         let clients = unavailableNames ?? unavailable.map { ServiceLook.name($0.rawValue) }
         guard !clients.isEmpty else { return nil }
+        if let client {
+            return clients.contains(client.name) ? String(localized: "\(client.name) didn't answer.") : nil
+        }
         let names = clients.joined(separator: ", ")
+        if unavailable.contains(where: { isUsenet($0.rawValue) }) {
+            return String(localized: "\(names) didn't answer.")
+        }
         if clients.count == 1 { return String(localized: "\(names) didn't answer: the torrents it has aren't shown.") }
         return String(localized: "\(names) didn't answer: the torrents they have aren't shown.")
     }

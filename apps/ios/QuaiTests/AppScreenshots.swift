@@ -813,6 +813,47 @@ struct AppScreenshots {
         }
     }
 
+    /// One home with both kinds of client. Keep its list still while each tile's destination is shown.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func usenetTransfers() async throws {
+        let connection = Connection()
+        let sab = ServiceState(service: .sabnzbd, answers: true, version: "5.2.1", figures: [
+            .init(what: "torrents", count: 2), .init(what: "size", bytes: 6_000_000_000),
+        ])
+        let seed = ServiceState(service: .qbittorrent, answers: true, figures: [
+            .init(what: "torrents", count: 1), .init(what: "seeding", count: 1), .init(what: "size", bytes: 800_000_000),
+        ])
+        let services = Components.Schemas.ServicesOverview(items: [sab, seed])
+        connection.services = services
+        connection.torrents = Torrents(torrents: [
+            .init(hash: "one", name: "Northern Lights", client: .sabnzbd, state: .downloading, progress: 0.62, sizeBytes: 4_000_000_000, down: 12_000_000, up: 0, remainingSeconds: 127, ratio: 0, removable: true),
+            .init(hash: "two", name: "The Glass Coast", client: .sabnzbd, state: .paused, progress: 0.15, sizeBytes: 2_000_000_000, down: 0, up: 0, ratio: 0, removable: true),
+            .init(hash: "three", name: "Open Skies", client: .qbittorrent, state: .seeding, progress: 1, sizeBytes: 800_000_000, down: 0, up: 300_000, ratio: 1.25, tracker: "tracker.example", removable: true),
+        ], unavailable: [])
+        let tiles = TileRow {
+            ServiceTile(item: sab, vpn: nil)
+            ServiceTile(item: seed, vpn: nil)
+        }
+        .padding(Metrics.gutter)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.background.ignoresSafeArea())
+        let home = try Self.show(tiles, connection)
+        try await Self.settle()
+        Self.screenshot(home, "transfers-tiles")
+        for (name, client) in [("usenet", services.focusedClient(sab)), ("torrent", services.focusedClient(seed)), ("mixed", nil), ("silent", services.focusedClient(seed)), ("empty", nil)] {
+            if name == "silent" {
+                connection.torrents = .init(torrents: connection.torrents?.torrents.of(sab) ?? [], unavailable: [.qbittorrent])
+            }
+            if name == "empty" {
+                connection.services = .init(items: [sab])
+                connection.torrents = .init(torrents: [], unavailable: [])
+            }
+            let screen = NavigationStack { TransfersView(client: client) }.tint(.quaiAccent).environment(\.scenePhase, .inactive)
+            let window = try Self.show(screen, connection)
+            try await Self.settle()
+            Self.screenshot(window, "transfers-\(name)")
+        }
+    }
+
     /// The Transfers tile (GLOSSARY), naming the home's download client: small beside its speeds, then large.
     @Test func homeTransfers() async throws {
         let connection = try await Self.pairedConnection()

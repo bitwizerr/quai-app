@@ -342,7 +342,7 @@ struct HomeView: View {
             .navigationDestination(item: $tileTitles) { titles in
                 TileTitlesView(shows: titles).zooms(from: titles.tile, in: zoom)
             }
-            .navigationDestination(item: $openedScreen) { $0.view }
+            .navigationDestination(item: $openedScreen) { $0.view() }
             .navigationDestination(item: $openedList) { tile in
                 list(of: tile).zooms(from: tile, in: zoom)
             }
@@ -875,8 +875,13 @@ struct HomeView: View {
     /// Transfers, once its Quai Home lists the torrents.
     @ViewBuilder private func serviceTile(_ tile: HomeTile, of service: String) -> some View {
         if let services = connection.services, let item = services.items.first(where: { $0.id == service }) {
-            opening(tile) { MenuScreen.opened(byTileOf: item, listsTorrents: connection.listsTorrents).view } label: { ServiceTile(item: item, vpn: services.vpn) }
-                .accessibilityIdentifier("service-tile-\(service)")
+            let screen = MenuScreen.opened(byTileOf: item, listsTorrents: connection.listsTorrents)
+            opening(tile) {
+                screen.view(client: services.focusedClient(item))
+            } label: {
+                ServiceTile(item: item, vpn: services.vpn)
+            }
+            .accessibilityIdentifier("service-tile-\(service)")
         }
     }
 
@@ -897,12 +902,13 @@ struct HomeView: View {
     @ViewBuilder private func transfersTile(_ tile: HomeTile, small: Bool) -> some View {
         if let reading = transfersReading {
             let opens = connection.listsTorrents
+            let kind = TransferKind(connection.services?.items ?? [])
             let shown = TransfersTile(
                 reading: reading, follows: connection.transfersAnswered, small: small, opens: opens,
-                counts: connection.transfers?.counts?.line(),
+                counts: connection.transfers?.counts?.line(kind: kind),
                 // Shown as its speeds, it draws no day.
                 day: tile == .transfersSpeeds ? nil : TransfersDay(connection.transfers?.hours),
-                clients: connection.services?.downloadClients
+                clients: connection.services?.downloadClients, kind: kind
             )
             Group {
                 if opens {
