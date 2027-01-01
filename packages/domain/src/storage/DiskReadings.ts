@@ -17,7 +17,7 @@ import { copiesLeftWords, type GoneItem } from "../gone/Gone.ts"
 import { dayOf } from "../home/Day.ts"
 import { HomeDocuments, toOffline } from "../home/HomeLink.ts"
 import { HomeTime } from "../home/HomeTime.ts"
-import type { MediaDisk } from "./MediaDisks.ts"
+import type { MediaDisk, MediaLayout } from "./MediaDisks.ts"
 
 export const hourMs = 3600_000
 const dayMs = 24 * hourMs
@@ -68,8 +68,8 @@ const StoredMark = Schema.Struct({
   title: Schema.String,
   detail: Schema.String,
   bytes: Schema.optionalKey(Schema.Finite),
-  /** The disks it belongs on: those holding this; absent, every media disk (Quai can't tell). */
   holds: Schema.optionalKey(DiskHoldsSchema),
+  diskId: Schema.optionalKey(Schema.String),
   /** An arrived mark of a series: how many episodes, and which seasons, it adds up. */
   episodes: Schema.optionalKey(Schema.Finite),
   seasons: Schema.optionalKey(Schema.Array(Schema.Finite))
@@ -100,8 +100,9 @@ export const resolution = <R extends { readonly at: number }>(
   return [...byDay.values()]
 }
 
-/** A title's files imported: one arrived mark per title and day, added up. */
+/** A title's files imported: one arrived mark per title, disk and day, added up. */
 export interface Arrival {
+  readonly folder?: string | undefined
   readonly service: "radarr" | "sonarr"
   /** The title as the journal knows it: `movie:tmdb:1`, `series:tvdb:1`. */
   readonly titleKey: string
@@ -141,6 +142,7 @@ export const arrivedMark = (arrival: Arrival, day: string, knownMark: StoredMark
 
 /** Something gone, as its mark: Upcoming's, done, or a title Free up space removed (the download client). */
 export interface Departure {
+  readonly folder?: string | undefined
   readonly service: "reclaimerr" | "cleanuparr" | "radarr" | "sonarr" | SeedingClientService
   readonly at: number
   readonly title: string
@@ -185,9 +187,11 @@ export const goneMark = (departure: Departure): StoredMark => ({
   ...(departure.holds === undefined ? {} : { holds: departure.holds })
 })
 
-/** Whether a mark goes on this disk: on those holding what it is about, on all when unknown. */
-export const marksDisk = (mark: Pick<StoredMark, "holds">, disk: Pick<StoredDisk, "holds">) =>
-  mark.holds === undefined || disk.holds.includes(mark.holds)
+/** Without a disk id (including older marks), use what the disk holds. */
+export const marksDisk = (
+  mark: Pick<StoredMark, "holds" | "diskId">,
+  disk: Pick<StoredDisk, "holds"> & { readonly id?: string }
+) => mark.diskId === undefined ? mark.holds === undefined || disk.holds.includes(mark.holds) : disk.id === mark.diskId
 
 /** The mark as the app gets it. */
 export const shownMark = (mark: StoredMark): DiskMark => ({
@@ -206,7 +210,7 @@ export const shownMark = (mark: StoredMark): DiskMark => ({
  */
 export class DiskReadings extends Context.Service<DiskReadings, {
   /** The disks' free space now, at most once an hour each. */
-  readonly record: (disks: ReadonlyArray<MediaDisk>) => Effect.Effect<void>
+  readonly record: (layout: MediaLayout) => Effect.Effect<void>
   /** A title's files imported. */
   readonly arrived: (arrival: Arrival) => Effect.Effect<void>
   /** Something gone, as its mark: Upcoming's, done, a title Free up space removed, or one deleted. */
@@ -230,6 +234,13 @@ export class DiskReadings extends Context.Service<DiskReadings, {
           Effect.catch((error) => Effect.logWarning(`${what} not kept: ${error.message}`)),
           lock.withPermits(1)
         )
+
+      // Use the last watched folders at the time of the event. A later move must not move older marks.
+      let resolveFolder: MediaLayout["diskFor"] | undefined
+      const onDisk = (event: Arrival | Departure, id: string) => {
+        const diskId = event.folder && resolveFolder?.(event.service, event.folder)
+        return diskId ? { id: `${id}:${diskId}`, diskId } : { id }
+      }
 
       const recordOne = (disk: MediaDisk, at: number) =>
         Effect.gen(function*() {
@@ -259,23 +270,30 @@ export class DiskReadings extends Context.Service<DiskReadings, {
         )
 
       return {
-        record: (disks) =>
-          Effect.flatMap(
+        record: ({ disks, diskFor }) => {
+          resolveFolder = diskFor
+          return Effect.flatMap(
             Clock.currentTimeMillis,
             (at) => Effect.forEach(disks, (disk) => recordOne(disk, at), { discard: true })
-          ).pipe(logged("disk reading")),
+          ).pipe(logged("disk reading"))
+        },
         arrived: (arrival) =>
           Effect.gen(function*() {
             const day = dayOf(arrival.at, yield* time.zone)
             // The home's day picks the month: a day that starts in the previous UTC month is still one mark.
             const key = `${marksPrefix}${day.slice(0, 7)}`
-            const knownMark = (yield* marksIn(key)).marks.find((mark) =>
-              mark.id === `arrived:${arrival.titleKey}:${day}`
-            )
-            yield* putMark(key, replacing(arrivedMark(arrival, day, knownMark)))
+            const scope = onDisk(arrival, `arrived:${arrival.titleKey}:${day}`)
+            const knownMark = (yield* marksIn(key)).marks.find((mark) => mark.id === scope.id)
+            yield* putMark(key, replacing({ ...arrivedMark(arrival, day, knownMark), ...scope }))
           }).pipe(logged("arrived mark")),
-        gone: (departure) =>
-          putMark(`${marksPrefix}${monthOf(departure.at)}`, replacing(goneMark(departure))).pipe(logged("gone mark")),
+        gone: (departure) => {
+          const mark = goneMark(departure)
+          return putMark(
+            `${marksPrefix}${monthOf(departure.at)}`,
+            replacing({ ...mark, ...onDisk(departure, mark.id) })
+          )
+            .pipe(logged("gone mark"))
+        },
         disks: months(disksPrefix, StoredDisk),
         readings: (id, from) =>
           Effect.map(months(readingsPrefix(id), Month), (allMonths) =>
