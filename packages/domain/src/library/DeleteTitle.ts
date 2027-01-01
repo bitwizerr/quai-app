@@ -53,6 +53,7 @@ interface TitleToDelete {
   readonly kind: TitleKind
   readonly service: LibraryService
   readonly title: string
+  readonly rootFolderPath: string | undefined
   /** What the journal and the disk mark call what goes: a season's says which. */
   readonly shownTitle: string
   readonly tmdbId: number | undefined
@@ -116,12 +117,13 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
           if (parsed === undefined || parsed.episode !== undefined) return yield* new HttpApiError.NotFound()
           const { id, kind, season } = parsed
           if (kind === "movie") {
-            const { title, tmdbId } = yield* titles.movieOf(id)
+            const { rootFolderPath, title, tmdbId } = yield* titles.movieOf(id)
             return {
               id,
               kind,
               service: "radarr",
               title,
+              rootFolderPath,
               shownTitle: title,
               tmdbId,
               key: movieKey(tmdbId),
@@ -129,12 +131,13 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
               season: undefined
             }
           }
-          const { status, title, tmdbId, tvdbId } = yield* titles.seriesOf(id)
+          const { rootFolderPath, status, title, tmdbId, tvdbId } = yield* titles.seriesOf(id)
           return {
             id,
             kind,
             service: "sonarr",
             title,
+            rootFolderPath,
             shownTitle: season === undefined ? title : `${title} · ${seasonName(season)}`,
             tmdbId,
             key: seriesKey(tvdbId),
@@ -365,6 +368,7 @@ export class DeleteTitle extends Context.Service<DeleteTitle, {
             title: title.shownTitle,
             detail: `${say("deleteTitle.deleted")}${spaceCameBack ? "" : copiesLeftWords(copiesLeft)}`,
             ...(spaceCameBack ? { bytes: spaceBack } : {}),
+            folder: title.rootFolderPath,
             holds: holdsOf[title.service]
           })
         })

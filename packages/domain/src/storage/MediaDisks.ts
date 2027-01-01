@@ -46,14 +46,14 @@ const sameDiskFreeBytes = 1e9
 const sameFreeSpace = (left: number, right: number) => Math.abs(left - right) < sameDiskFreeBytes
 
 type Mount = DiskSpaces[number]
-type MediaMount = { readonly mount: Mount; readonly source: LibraryService }
+type MediaMount = { readonly root?: string; readonly mount: Mount; readonly source: LibraryService }
 
 const folderPrefix = (path: string) => path.endsWith("/") ? path : `${path}/`
 
 /** The mount a root folder lives on: the longest mount path it starts with. */
-export const mountOf = (root: string, mounts: DiskSpaces): Mount | undefined => {
+export const mountOf = <M extends { readonly path: string }>(root: string, mounts: ReadonlyArray<M>): M | undefined => {
   const folder = folderPrefix(root)
-  const inside = (mount: Mount) => mount.path === "/" || folder.startsWith(folderPrefix(mount.path))
+  const inside = (mount: M) => mount.path === "/" || folder.startsWith(folderPrefix(mount.path))
   return mounts.filter(inside).sort((left, right) => right.path.length - left.path.length)[0]
 }
 
@@ -87,11 +87,23 @@ const mediaMounts = (view: DiskView, views: ReadonlyArray<DiskView>): ReadonlyAr
   }
   return view.roots.flatMap((root) => {
     const found = rootMount(root, view, views)
-    return found === undefined || found.mount.totalSpace <= 0 ? [] : [found]
+    return found === undefined || found.mount.totalSpace <= 0 ? [] : [{ ...found, root: root.path }]
   })
 }
 
+/** The disks and the root folders each library service sees on them. */
+export interface MediaLayout {
+  readonly disks: ReadonlyArray<MediaDisk>
+  readonly diskFor: (service: string, folder: string) => string | undefined
+}
+
+interface MediaFolder {
+  readonly path: string
+  readonly service: LibraryService
+}
+
 interface Found extends DiskSpace {
+  readonly folders: Array<MediaFolder>
   readonly mount: string
   readonly holds: Set<DiskHolds>
   readonly services: Set<LibraryService>
@@ -122,21 +134,28 @@ const slug = (path: string) => path.toLowerCase().replace(/[^a-z0-9]+/g, "-").re
  * the same disk when they are the same size (`diskOf`); a service's two mounts of the same size
  * and free space are one disk seen twice.
  */
-export const mediaDisks = (views: ReadonlyArray<DiskView>): ReadonlyArray<MediaDisk> => {
+export const mediaDisks = (views: ReadonlyArray<DiskView>): ReadonlyArray<MediaDisk> => mediaLayout(views).disks
+
+/** The same disk identities for the readings, the alerts and the marks of each service's folders. */
+export const mediaLayout = (views: ReadonlyArray<DiskView>): MediaLayout => {
   const found: Array<Found> = []
+  // A shared disk keeps the first service's mount for both its name and its id.
   for (const view of views) {
-    for (const { mount, source } of mediaMounts(view, views)) {
+    for (const { mount, source, root } of mediaMounts(view, views)) {
       const disk = { freeBytes: mount.freeSpace, totalBytes: mount.totalSpace }
       // The service that measured the disk can differ from the one whose files it holds.
       const known = diskOf(found, source, disk)
+      const folders = root === undefined ? [] : [{ path: root, service: view.service }]
       if (known === undefined) {
         found.push({
           ...disk,
+          folders,
           mount: mount.path,
           holds: new Set([holdsOf[view.service]]),
           services: new Set([source])
         })
       } else {
+        known.folders.push(...folders)
         known.holds.add(holdsOf[view.service])
         known.services.add(source)
       }
@@ -144,18 +163,30 @@ export const mediaDisks = (views: ReadonlyArray<DiskView>): ReadonlyArray<MediaD
   }
   const sizes = new Map<number, number>()
   for (const disk of found) sizes.set(disk.totalBytes, (sizes.get(disk.totalBytes) ?? 0) + 1)
-  return found.map((disk): MediaDisk => {
+  const folders: Array<MediaFolder & { diskId: string }> = []
+  const disks = found.map((disk): MediaDisk => {
     const holds = (["movies", "shows"] as const).filter((kind) => disk.holds.has(kind))
     // Two disks of the same size: their mount tells them apart.
     const twin = (sizes.get(disk.totalBytes) ?? 0) > 1
+    const id = `d${disk.totalBytes}${twin ? `-${slug(disk.mount)}` : ""}`
+    const name = holds.map((kind) => holdsNames[kind]).join(" · ")
+    const repeated = found.some((other) =>
+      other !== disk && other.holds.size === holds.length && holds.every((kind) => other.holds.has(kind))
+    )
+    for (const folder of disk.folders) folders.push({ ...folder, diskId: id })
     return {
-      id: `d${disk.totalBytes}${twin ? `-${slug(disk.mount)}` : ""}`,
-      name: holds.map((kind) => holdsNames[kind]).join(" · "),
+      id,
+      name: repeated ? `${name} (${disk.mount})` : name,
       holds,
       freeBytes: disk.freeBytes,
       totalBytes: disk.totalBytes
     }
   }).sort((left, right) => freeShare(left) - freeShare(right))
+  return {
+    disks,
+    diskFor: (service: string, folder: string) =>
+      mountOf(folder, folders.filter((root) => root.service === service))?.diskId
+  }
 }
 
 /** What Fills It spans the library. Never sum a partial reading or count a shared disk twice. */

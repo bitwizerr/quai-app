@@ -34,6 +34,7 @@ import type { Integration, TitleDeleted } from "./Integration.ts"
 import type { LibraryServiceApi, TitleEdit } from "./libraryService.ts"
 
 const Movie = Schema.Struct({
+  folderPath: Schema.optional(Schema.NullOr(Schema.String)),
   title: Schema.String,
   year: Schema.optional(Schema.Number),
   tmdbId: Schema.Number,
@@ -107,6 +108,7 @@ export const radarrDeletion = (payload: RadarrWebhook): TitleDeleted | undefined
 export const radarrArrival = (payload: RadarrWebhook, at: number): Arrival | undefined =>
   payload.eventType !== "Download" || payload.movie === undefined ? undefined : {
     service: "radarr",
+    folder: payload.movie.folderPath ?? undefined,
     titleKey: movieKey(payload.movie.tmdbId),
     title: titleOf(payload.movie),
     at,
