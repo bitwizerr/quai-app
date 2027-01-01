@@ -1,4 +1,4 @@
-Quai • 69e39aad45271869d7ccf1d4bffd3b7f79d36fef
+Quai • cde8bd268cdf39f361040bb17a84fed6b3c2f77b
 
 Xcode 27.3 • iOS 27.3 • iPhone Duo
 841 passed and 50 skipped in the default run. Screenshot runs are listed separately.
@@ -13,50 +13,50 @@ Before the fixes
 
 Selected final results
 ✔ Test historyThatArrivesAfterLeavingTheHomeIsNotShown() passed after 0.002 seconds.
-✔ Suite ConnectionLastReadTests passed after 0.029 seconds.
+✔ Suite ConnectionLastReadTests passed after 0.020 seconds.
 ✔ Test onlyAHomeThatListsJobHistoryOffersIt() passed after 0.001 seconds.
 ✔ Test aFailureWithoutACauseIsStillAFailedJob() passed after 0.001 seconds.
 ✔ Test historyKeepsTheSameOrderAcrossPagesWhenDatesAreMissingOrTied() passed after 0.001 seconds.
 ✔ Test historySearchFindsJobsBeyondTheFirstPage() passed after 0.001 seconds.
-✔ Test severalSilentClientsAreNamedTogetherWithoutAnEmptyMessage() passed after 0.011 seconds.
-✔ Test historySearchesEveryJobAndKeepsInstancesSeparate() passed after 0.002 seconds.
-✔ Suite JobHistoryTests passed after 0.014 seconds.
-✔ Test historyOpensOverTransfersAndBackReturnsToTheQueue() passed after 1.884 seconds.
-✔ Suite ScreenTests passed after 7.988 seconds.
-✔ Suite ServiceTileTests passed after 0.046 seconds.
+✔ Test severalSilentClientsAreNamedTogetherWithoutAnEmptyMessage() passed after 0.001 seconds.
+✔ Test historySearchesEveryJobAndKeepsInstancesSeparate() passed after 0.001 seconds.
+✔ Suite JobHistoryTests passed after 0.001 seconds.
+✔ Test historyOpensOverTransfersAndBackReturnsToTheQueue() passed after 1.521 seconds.
+✔ Suite ScreenTests passed after 7.404 seconds.
+✔ Suite ServiceTileTests passed after 0.030 seconds.
 ✔ Test mixedDownloadsIncludeJobsWaitingAndProcessing() passed after 0.001 seconds.
 ✔ Test progressSortKeepsQueuedJobsFirstEvenWithoutABar() passed after 0.001 seconds.
 ✔ Test aSilentClientDoesNotHideAnEmptySearchOrFilter() passed after 0.001 seconds.
 ✔ Test aSilentClientOpenedFromItsTileIsNotAnEmptyQueue() passed after 0.001 seconds.
-✔ Suite TorrentsTests passed after 0.012 seconds.
-✔ Suite TransfersTests passed after 0.168 seconds.
-✔ Test run with 891 tests in 118 suites passed after 16.669 seconds.
+✔ Suite TorrentsTests passed after 0.018 seconds.
+✔ Suite TransfersTests passed after 0.176 seconds.
+✔ Test run with 891 tests in 118 suites passed after 14.980 seconds.
 ** TEST SUCCEEDED **
 
 iPhone Duo · en
-✔ Test usenetHistory() passed after 6.643 seconds.
-✔ Test usenetProcessing() passed after 3.508 seconds.
-✔ Test usenetTransfers() passed after 7.515 seconds.
-✔ Test run with 3 tests in 1 suite passed after 17.670 seconds.
+✔ Test usenetHistory() passed after 6.557 seconds.
+✔ Test usenetProcessing() passed after 3.678 seconds.
+✔ Test usenetTransfers() passed after 7.655 seconds.
+✔ Test run with 3 tests in 1 suite passed after 17.894 seconds.
 ** TEST EXECUTE SUCCEEDED **
 
 iPhone Duo · fr
-✔ Test usenetHistory() passed after 6.577 seconds.
-✔ Test usenetProcessing() passed after 3.608 seconds.
-✔ Test usenetTransfers() passed after 7.217 seconds.
-✔ Test run with 3 tests in 1 suite passed after 17.407 seconds.
+✔ Test usenetHistory() passed after 6.597 seconds.
+✔ Test usenetProcessing() passed after 3.673 seconds.
+✔ Test usenetTransfers() passed after 7.569 seconds.
+✔ Test run with 3 tests in 1 suite passed after 17.843 seconds.
 ** TEST EXECUTE SUCCEEDED **
 
 iPhone 17e · en
-✔ Test usenetHistory() passed after 9.805 seconds.
-✔ Test usenetProcessing() passed after 3.522 seconds.
-✔ Test usenetTransfers() passed after 6.908 seconds.
-✔ Test run with 3 tests in 1 suite passed after 20.239 seconds.
+✔ Test usenetHistory() passed after 7.297 seconds.
+✔ Test usenetProcessing() passed after 3.543 seconds.
+✔ Test usenetTransfers() passed after 7.504 seconds.
+✔ Test run with 3 tests in 1 suite passed after 18.348 seconds.
 ** TEST EXECUTE SUCCEEDED **
 
 iPhone 17e · fr
-✔ Test usenetHistory() passed after 6.356 seconds.
+✔ Test usenetHistory() passed after 6.442 seconds.
 ✔ Test usenetProcessing() passed after 3.498 seconds.
-✔ Test usenetTransfers() passed after 7.264 seconds.
-✔ Test run with 3 tests in 1 suite passed after 17.122 seconds.
+✔ Test usenetTransfers() passed after 7.550 seconds.
+✔ Test run with 3 tests in 1 suite passed after 17.494 seconds.
 ** TEST EXECUTE SUCCEEDED **

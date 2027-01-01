@@ -1,7 +1,7 @@
-Quai • 69e39aad45271869d7ccf1d4bffd3b7f79d36fef
+Quai • cde8bd268cdf39f361040bb17a84fed6b3c2f77b
 
 Node 26.15.1 • pnpm 12.31.0
-pnpm check && pnpm test passed, 2,517 tests.
+pnpm check && pnpm test passed, 2,519 tests.
 pnpm gen:openapi left the committed contract unchanged.
 
 $ pnpm -r check && pnpm lint
@@ -34,5 +34,5 @@ apps/home test:  Test Files  17 passed (17)
 apps/home test:       Tests  245 passed (245)
 apps/home test: Done
 apps/cloud test:  Test Files  116 passed (116)
-apps/cloud test:       Tests  2093 passed (2093)
+apps/cloud test:       Tests  2095 passed (2095)
 apps/cloud test: Done
