@@ -3,7 +3,7 @@ import { Effect, Option } from "effect"
 import { type AlertState, alertState } from "../alerts/Alerts.ts"
 import type { Watch } from "../home/HomeLink.ts"
 import { DiskReadings } from "../storage/DiskReadings.ts"
-import { diskReads, type DiskView, freeShare, type MediaDisk, mediaDisks } from "../storage/MediaDisks.ts"
+import { diskReads, type DiskView, freeShare, type MediaDisk, mediaLayout } from "../storage/MediaDisks.ts"
 import { type Integration, readSnapshot, type Snapshot, type WatchContext, watchOf } from "./Integration.ts"
 
 /** How often Quai Home reads the disks while the alert is on. */
@@ -123,9 +123,9 @@ export const disk = Effect.gen(function*() {
       read: (snapshot, context) =>
         Effect.gen(function*() {
           if (!(yield* remember(snapshot))) return []
-          const disks = mediaDisks(views(context))
-          yield* readings.record(disks)
-          return context.alerts.diskLow.enabled ? diskStates(disks) : []
+          const layout = mediaLayout(views(context))
+          yield* readings.record(layout)
+          return context.alerts.diskLow.enabled ? diskStates(layout.disks) : []
         })
     },
     actions: {}

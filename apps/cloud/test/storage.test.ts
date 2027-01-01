@@ -3,7 +3,7 @@ import { DeviceAuth, inLanguage, QuaiApi } from "@quai/api"
 import { goneItem } from "@quai/domain/gone/Gone.ts"
 import { HomeDocuments } from "@quai/domain/home/HomeLink.ts"
 import { HomeTime } from "@quai/domain/home/HomeTime.ts"
-import { mountsWatchId, rootsWatchId } from "@quai/domain/integrations/disk.ts"
+import { diskStates, mountsWatchId, rootsWatchId } from "@quai/domain/integrations/disk.ts"
 import { Hub } from "@quai/domain/integrations/Hub.ts"
 import { radarrArrival } from "@quai/domain/integrations/radarr.ts"
 import { sonarrArrival } from "@quai/domain/integrations/sonarr.ts"
@@ -17,7 +17,7 @@ import {
   resolution,
   withReading
 } from "@quai/domain/storage/DiskReadings.ts"
-import { type DiskView, mediaDisks, mountOf } from "@quai/domain/storage/MediaDisks.ts"
+import { type DiskView, mediaDisks, mediaLayout, mountOf } from "@quai/domain/storage/MediaDisks.ts"
 import { shownTitle } from "@quai/domain/storage/SeedingOnly.ts"
 import { endingNow, isLow, lowBelowBytes, storageDisk } from "@quai/domain/storage/Storage.ts"
 import { Effect, Exit, Layer } from "effect"
@@ -85,6 +85,21 @@ describe("media disks", () => {
         { service: "sonarr", mounts: earlier, roots: [{ path: "/data/shows" }] }
       ]).map((disk) => [disk.id, disk.name])
     ).toEqual([["d1800000000000", "Movies · Shows"]])
+  })
+
+  it("two services can name the same disks differently: the alerts use the first mounts", () => {
+    const view = (service: DiskView["service"], prefix: string): DiskView => {
+      const mounts = [mount(prefix, tera, 3 * tera), mount(prefix + "2", tera, 4 * tera)]
+      return { service, mounts, roots: mounts.map(({ path }) => ({ path })) }
+    }
+    const { disks, diskFor } = mediaLayout([view("radarr", "/film"), view("sonarr", "/tv")])
+    expect(diskFor("sonarr", "/tv2/Severance")).toBe(disks[0]?.id)
+    expect(diskFor("radarr", "/tv2")).toBeUndefined()
+    expect(diskFor("sonarr", "/tv20")).toBeUndefined()
+    expect(diskStates(disks).map((state) => state.raised[0]?.title)).toEqual([
+      "The Movies · Shows (/film2) disk is running low",
+      "The Movies · Shows (/film) disk is running low"
+    ])
   })
 
   it("two disks of the same size, seen at once by one service, are two, told apart by their mount", () => {
@@ -346,6 +361,7 @@ describe("disk readings: the rules", () => {
     const radarr = fixture("radarr/download.json") as Parameters<typeof radarrArrival>[0]
     expect(radarrArrival(radarr, now)).toEqual({
       service: "radarr",
+      folder: "/downloads/movies/Dune Part Two (2024)",
       titleKey: "movie:tmdb:693134",
       title: "Dune: Part Two",
       at: now,
@@ -354,6 +370,7 @@ describe("disk readings: the rules", () => {
     expect(radarrArrival({ ...radarr, eventType: "Grab" }, now)).toBeUndefined()
     const sonarr = fixture("sonarr/download-season.json") as Parameters<typeof sonarrArrival>[0]
     expect(sonarrArrival(sonarr, now)).toMatchObject({
+      folder: "/downloads/shows/Severance",
       bytes: 2 * 2147483648,
       episodes: [{ season: 2 }, { season: 2 }]
     })
@@ -470,6 +487,40 @@ describe("a disk's readings end now", () => {
 })
 
 describe("GET /api/storage", () => {
+  it.effect("imports on two disks on one day and a deletion stay on their own disk", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+      const mounts = [mount("/a", tera, 3 * tera), mount("/b", tera, 4 * tera)]
+      const roots = [{ path: "/a/movies" }, { path: "/b/movies" }]
+      const { home, api } = yield* phoneOn({
+        answer: recordedHome({
+          "radarr GET /api/v3/diskspace": { json: mounts },
+          "radarr GET /api/v3/rootfolder": { json: roots },
+          "sonarr GET /api/v3/diskspace": { json: [] },
+          "sonarr GET /api/v3/rootfolder": { json: [] }
+        })
+      })
+      yield* home.snapshot(rootsWatchId("radarr"), roots)
+      yield* home.snapshot(mountsWatchId("radarr"), mounts)
+      const download = fixture("radarr/download.json") as Parameters<typeof radarrArrival>[0]
+      for (const path of ["/a", "/b", "/a"]) {
+        yield* home.webhook("radarr", {
+          ...download,
+          movie: { ...download.movie, folderPath: path + "/movies/Dune" }
+        })
+      }
+      const readings = yield* DiskReadings
+      const gone = { service: "radarr" as const, title: "Gone", at: now, detail: "Deleted", holds: "movies" as const }
+      yield* readings.gone({ ...gone, folder: "/b/movies" })
+      yield* readings.gone({ ...gone, title: "Unknown", folder: "/another/movies" })
+      const { disks } = yield* api.storage.storage({ query: {} })
+      expect(disks.map((disk) => disk.name)).toEqual(["Movies (/b)", "Movies (/a)"])
+      expect(disks.map((disk) => disk.marks.find((mark) => mark.kind === "arrived")?.bytes))
+        .toEqual([9876543210, 19753086420])
+      expect(disks.map((disk) => disk.marks.some((mark) => mark.title === "Gone"))).toEqual([true, false])
+      expect(disks.map((disk) => disk.allMarks)).toEqual([3, 2])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("Sonarr lists only / but its root folders agree with Radarr's two media mounts", () =>
     Effect.gen(function*() {
       const system = mount("/", 80e9, 100e9)
@@ -491,8 +542,8 @@ describe("GET /api/storage", () => {
       const { disks, mediaDiskSpace } = yield* api.storage.storage({ query: {} })
       expect(mediaDiskSpace).toEqual({ freeBytes: 4 * tera, totalBytes: 32 * tera })
       expect(disks.map(({ name, totalBytes, freeBytes }) => [name, totalBytes, freeBytes])).toEqual([
-        ["Movies · Shows", 16 * tera, tera],
-        ["Movies · Shows", 16 * tera, 3 * tera]
+        ["Movies · Shows (/data2)", 16 * tera, tera],
+        ["Movies · Shows (/data)", 16 * tera, 3 * tera]
       ])
     }).pipe(Effect.provide(TestApp)))
 

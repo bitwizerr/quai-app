@@ -7,6 +7,7 @@ import type { ArrImports } from "@quai/domain/integrations/arr.ts"
 import { deletionSpace } from "@quai/domain/library/TitleDeletion.ts"
 import { nothingOnDisk, onDiskOf, type SeededFile } from "@quai/domain/storage/Copies.ts"
 import { DiskReadings } from "@quai/domain/storage/DiskReadings.ts"
+import { mediaLayout } from "@quai/domain/storage/MediaDisks.ts"
 import { Effect } from "effect"
 import { HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
@@ -324,10 +325,20 @@ describe("POST /api/library/:id/delete", () => {
   it.effect("leaving its torrents: out of Radarr, then Seerr; no torrent is touched", () =>
     Effect.gen(function*() {
       const { remove, writes } = yield* phoneOn()
+      yield* (yield* DiskReadings).record(mediaLayout([{
+        service: "radarr",
+        mounts: [{ path: "/downloads", freeSpace: 100, totalSpace: 1000 }],
+        roots: [{ path: "/downloads/movies" }]
+      }]))
       expect(yield* remove("movie:12")).toEqual({ spaceBack: 0, notFollowed: [] })
       expect(writes()).toEqual([deleteMovie, "seerr DELETE /api/v1/media/77"])
       const marks = yield* (yield* DiskReadings).marks
-      expect(marks[0]).toMatchObject({ kind: "gone", service: "radarr", detail: "Deleted · 2 torrents left" })
+      expect(marks[0]).toMatchObject({
+        kind: "gone",
+        service: "radarr",
+        detail: "Deleted · 2 torrents left",
+        diskId: "d1000"
+      })
     }).pipe(Effect.provide(TestApp)))
 
   it.effect("with its torrents: Radarr first, then only the title's, then Seerr", () =>

@@ -849,12 +849,13 @@ _Avoid_: disk history (history is the *arr's)
 free space are one disk. When a service misses a folder's mount, the other service's more
 specific mount can identify its disk if the path and free space agree. What Fills It uses the
 combined space of the media disks (`mediaDiskSpace`). The disk low alert and the disk readings
-are per media disk.
+are per media disk. Disks holding the same kinds of titles show their mount paths to tell them apart.
 
 **Disk mark**. Something that happened, placed on the disk readings so a rise or a drop can be read:
 a *gone* (what Upcoming showed as going, done, a title *Free up space* removed, or one someone
 *deleted*), or an *arrived*
-(a title's files imported, one mark per title and day). Only what a service said it did; a change no mark explains stays unexplained.
+(a title's files imported, one mark per title, media disk and day). When the disk is unknown,
+a mark stays on every disk holding that kind of title. Only what a service said it did; a change no mark explains stays unexplained.
 
 **Copy**. One path the disk has for a file of a title: the library's (Radarr's or Sonarr's import)
 or a torrent's (the one grabbed, each cross-seed). Radarr and Sonarr import by hardlink, so every

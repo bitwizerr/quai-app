@@ -32,6 +32,7 @@ import type { Integration, TitleDeleted } from "./Integration.ts"
 import type { LibraryServiceApi, TitleEdit } from "./libraryService.ts"
 
 const Series = Schema.Struct({
+  path: Schema.optional(Schema.NullOr(Schema.String)),
   title: Schema.String,
   tvdbId: Schema.Number,
   tmdbId: Schema.optional(Schema.NullOr(Schema.Number)),
@@ -133,7 +134,7 @@ export const sonarrHistoryEvents = (rows: ReadonlyArray<HistoryRecord>): Readonl
     const eventType = webhookEventOf(row)
     if (eventType === undefined || row.series === undefined || !row.downloadId) continue
     const key = `${eventType}:${row.downloadId.toLowerCase()}`
-    const payload = payloads.get(key) ??
+    const payload: SonarrWebhook & { episodes: Array<typeof Episode.Type> } = payloads.get(key) ??
       { eventType, series: row.series, downloadId: row.downloadId, release: releaseOf(row), episodes: [] }
     if (row.episode !== undefined) payload.episodes.push(row.episode)
     payloads.set(key, payload)
@@ -153,6 +154,7 @@ export const sonarrArrival = (payload: SonarrWebhook, at: number): Arrival | und
   const files = payload.episodeFiles ?? (payload.episodeFile === undefined ? [] : [payload.episodeFile])
   return {
     service: "sonarr",
+    folder: payload.series.path ?? undefined,
     titleKey: seriesKey(payload.series.tvdbId),
     title: payload.series.title,
     at,
