@@ -1,4 +1,4 @@
-import { say } from "@quai/api"
+import { type JobStage, say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
@@ -50,6 +50,8 @@ const Group = Schema.Struct({
   NZBName: Schema.String,
   /** `PAUSED`, `QUEUED`, `DOWNLOADING`; then `PP_QUEUED`, `UNPACKING`… once it has all of it. */
   Status: Schema.String,
+  /** Per thousand, only meaningful during post-processing. */
+  PostStageProgress: Schema.optional(Schema.Unknown),
   FileSizeLo: Schema.Number,
   FileSizeHi: Schema.Number,
   RemainingSizeLo: Schema.Number,
@@ -92,13 +94,42 @@ const progressOf = (ids: ReadonlyArray<string>) =>
       return [{ hash, progress, dlspeed, eta }]
     }))
 
+const stages: Readonly<Record<string, JobStage>> = {
+  QUEUED: "queued",
+  PP_QUEUED: "waiting",
+  LOADING_PARS: "verifying",
+  VERIFYING_SOURCES: "verifying",
+  VERIFYING_REPAIRED: "verifying",
+  REPAIRING: "repairing",
+  RENAMING: "processing",
+  POST_UNPACK_RENAMING: "processing",
+  POST_DOWNLOAD_RENAMING: "processing",
+  QS_QUEUED: "waiting",
+  QS_EXECUTING: "runningScript",
+  UNPACKING: "unpacking",
+  MOVING: "moving",
+  EXECUTING_SCRIPT: "runningScript"
+}
+
+const listedGroup = (job: Group) => {
+  const jobStage = Object.hasOwn(stages, job.Status) ? stages[job.Status] : undefined
+  const progress = job.PostStageProgress
+  const measured = jobStage !== undefined && jobStage !== "queued" && jobStage !== "waiting"
+    && typeof progress === "number" && progress > 0 && progress <= 1000
+  return listedJob({
+    hash: String(job.NZBID),
+    name: job.NZBName,
+    paused: job.Status === "PAUSED",
+    ...going(job),
+    ...(jobStage === undefined ? {} : { jobStage }),
+    ...(measured ? { stageProgress: progress / 1000 } : {})
+  })
+}
+
 const ListedOfGroups = readAs(
   Groups,
   Schema.Array(ListedTorrent),
-  ({ result }) =>
-    result.map((job) =>
-      listedJob({ hash: String(job.NZBID), name: job.NZBName, paused: job.Status === "PAUSED", ...going(job) })
-    )
+  ({ result }) => result.filter((job) => job.Status !== "PP_FINISHED").map(listedGroup)
 )
 
 /** A job NZBGet is done with: `SUCCESS/…`, `WARNING/…`, or `FAILURE/…` and `DELETED/…` for one it doesn't have. */

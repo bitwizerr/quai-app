@@ -58,6 +58,19 @@ export const TorrentState = Schema.Literals(["downloading", "seeding", "paused",
 })
 export type TorrentState = typeof TorrentState.Type
 
+/** A Usenet job waiting to download, or the work its client does after downloading. */
+export const JobStage = Schema.Literals([
+  "queued",
+  "waiting",
+  "verifying",
+  "repairing",
+  "unpacking",
+  "moving",
+  "runningScript",
+  "processing"
+]).annotate({ identifier: "JobStage" })
+export type JobStage = typeof JobStage.Type
+
 /** A torrent of a download client, finished or not, as Transfers lists it. */
 export const Torrent = Schema.Struct({
   /** Lowercase: the download id of a **Download**, the hash of a title's torrent. */
@@ -84,7 +97,11 @@ export const Torrent = Schema.Struct({
   /** Epoch seconds it was added to the client; absent when the client doesn't say. */
   addedAt: Schema.optionalKey(Schema.Finite),
   /** Its client takes a torrent out with its files (not rTorrent): Remove is offered. */
-  removable: Schema.Boolean
+  removable: Schema.Boolean,
+  /** A job waiting to download or being processed. Absent on torrents. */
+  jobStage: Schema.optionalKey(JobStage),
+  /** Fraction of this stage alone, only when the client reports it. */
+  stageProgress: Schema.optionalKey(Schema.Finite)
 }).annotate({ identifier: "Torrent" })
 export type Torrent = typeof Torrent.Type
 
@@ -95,7 +112,9 @@ export const Torrents = Schema.Struct({
   /** The download clients that didn't answer: their torrents are missing. */
   unavailable: Schema.Array(DownloadClientService),
   /** The names of those that didn't answer, when one of them is an instance with its own (GLOSSARY: Instance). */
-  unavailableNames: Schema.optionalKey(Schema.Array(Schema.String))
+  unavailableNames: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** Clients whose queue answered but whose processing jobs could not be read. */
+  processingUnavailable: Schema.optionalKey(Schema.Array(ServiceInstance))
 }).annotate({ identifier: "Torrents" })
 export type Torrents = typeof Torrents.Type
 

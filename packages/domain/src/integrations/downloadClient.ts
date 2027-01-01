@@ -1,4 +1,4 @@
-import type { DownloadClientService, TorrentState } from "@quai/api"
+import { type DownloadClientService, JobStage, type TorrentState } from "@quai/api"
 import { Schema } from "effect"
 import type { FlowEvent } from "../flows/Events.ts"
 import type { CallRequest } from "../home/HomeLink.ts"
@@ -97,7 +97,9 @@ export const ListedTorrent = Schema.Struct({
   /** Epoch seconds it was added. */
   added_on: Schema.optional(Schema.Number),
   /** The first tracker that works for it (its announce URL); empty when none does. */
-  tracker: Schema.optional(Schema.String)
+  tracker: Schema.optional(Schema.String),
+  jobStage: Schema.optional(JobStage),
+  stageProgress: Schema.optional(Schema.Finite)
 })
 export type ListedTorrent = typeof ListedTorrent.Type
 
@@ -122,6 +124,8 @@ export const torrentStateOf = (torrent: Pick<ListedTorrent, "state" | "progress"
 export const listedJob = (
   job: Pick<ListedTorrent, "hash" | "name" | "progress" | "size" | "dlspeed" | "eta" | "added_on"> & {
     readonly paused: boolean
+    readonly jobStage?: JobStage | undefined
+    readonly stageProgress?: number | undefined
   }
 ): ListedTorrent => {
   const { paused, ...listed } = job
@@ -210,6 +214,8 @@ export interface DownloadClient {
   readonly versionRead: Read<string>
   /** Every torrent it has, finished or not, with its speeds: what Transfers lists. */
   readonly torrentsRead: Read<ReadonlyArray<ListedTorrent>>
+  /** For a client that moves jobs out of its queue to process them. */
+  readonly processingRead?: Read<ReadonlyArray<ListedTorrent>>
   /** What it says of the torrents it finished, which it seeds; without it (Usenet), none is read of it. */
   readonly seeding?: {
     /** Every finished torrent. */

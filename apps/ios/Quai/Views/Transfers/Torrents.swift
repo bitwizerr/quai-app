@@ -28,7 +28,9 @@ enum TransferKind {
         else { self = .mixed }
     }
 
-    var filters: [TorrentFilter] { TorrentFilter.allCases.filter { self != .jobs || $0 != .seeding } }
+    var filters: [TorrentFilter] {
+        self == .jobs ? [.all, .downloading, .processing, .stopped] : [.all, .downloading, .seeding, .stopped]
+    }
     var sorts: [TorrentSort] { TorrentSort.allCases.filter { self != .jobs || $0 != .ratio } }
 
     /// Keep a saved ratio order for the next time torrents are shown.
@@ -92,7 +94,7 @@ enum TorrentEdge { case leading, trailing }
 
 /// Which torrents Transfers shows: a choice among a few.
 enum TorrentFilter: String, CaseIterable, Identifiable {
-    case all, downloading, seeding, stopped
+    case all, downloading, seeding, processing, stopped
     var id: Self { self }
 
     func title(for kind: TransferKind) -> String {
@@ -101,16 +103,18 @@ enum TorrentFilter: String, CaseIterable, Identifiable {
         case (.all, _): String(localized: "All.torrents", defaultValue: "All")
         case (.downloading, _): String(localized: "Downloading")
         case (.seeding, _): String(localized: "Seeding")
+        case (.processing, _): String(localized: "Processing")
         case (.stopped, .jobs): String(localized: "Paused")
         case (.stopped, _): String(localized: "Stopped.torrents", defaultValue: "Stopped")
         }
     }
 
     /// Stopped: paused, or unable to go on.
-    func keeps(_ torrent: Torrent) -> Bool {
+    func keeps(_ torrent: Torrent, kind: TransferKind = .jobs) -> Bool {
         switch self {
         case .all: true
-        case .downloading: torrent.state == .downloading
+        case .downloading: torrent.state == .downloading && (kind == .mixed || torrent.jobStage == nil)
+        case .processing: torrent.isProcessing
         case .seeding: torrent.state == .seeding
         case .stopped: torrent.state == .paused || torrent.state == .error
         }
@@ -125,6 +129,7 @@ enum TorrentFilter: String, CaseIterable, Identifiable {
         case (.all, .mixed): String(localized: "There are no transfers.")
         case (.all, .torrents): String(localized: "The download clients have no torrent.")
         case (.downloading, _): String(localized: "Nothing downloads right now.")
+        case (.processing, _): String(localized: "Nothing is processing.")
         case (.seeding, _): String(localized: "Nothing seeds right now.")
         case (.stopped, .jobs): String(localized: "Nothing is paused.")
         case (.stopped, _): String(localized: "Nothing is stopped.")
@@ -169,7 +174,7 @@ enum TorrentSort: String, CaseIterable, Identifiable {
         case .name: []
         case .size: [-torrent.sizeBytes]
         case .ratio: [-torrent.ratio]
-        case .progress: [torrent.progress]
+        case .progress: [torrent.isProcessing ? (torrent.stageProgress ?? 1) : torrent.progress]
         }
     }
 }
@@ -179,6 +184,21 @@ struct TorrentFocus: Hashable {
     let title: String
     /// Lowercase, as Quai Home gives them.
     let hashes: Set<String>
+}
+
+extension Components.Schemas.JobStage {
+    var title: String {
+        switch self {
+        case .queued: String(localized: "Queued")
+        case .waiting: String(localized: "Waiting to process")
+        case .verifying: String(localized: "Verifying")
+        case .repairing: String(localized: "Repairing")
+        case .unpacking: String(localized: "Unpacking")
+        case .moving: String(localized: "Moving")
+        case .runningScript: String(localized: "Running script")
+        case .processing: String(localized: "Processing")
+        }
+    }
 }
 
 extension Torrent: Identifiable {
@@ -192,7 +212,10 @@ extension Torrent: Identifiable {
     /// a Quai Home from before several instances says none.
     var clientName: String { instance?.name ?? ServiceLook.name(client.rawValue) }
 
+    var isProcessing: Bool { jobStage != nil && jobStage != .queued }
+
     fileprivate var activityRank: Int {
+        if isProcessing { return 1 }
         if down > 0 { return 0 }
         if up > 0 { return 1 }
         switch state {
@@ -207,6 +230,10 @@ extension Torrent: Identifiable {
 
     /// What it does now: "42% · ↓ 8.4 MB/s · ≈ 12 min", "Seeding · ↑ 31 kB/s", "Paused · 42%", "Error".
     var stateLine: String {
+        if let jobStage {
+            guard let displayProgress else { return jobStage.title }
+            return "\(jobStage.title) · \(Format.percent(displayProgress))"
+        }
         let done = progress < 1 ? Format.percent(progress) : nil
         let takes = down > 0 ? "↓ \(Format.speed(down))" : nil
         let sends = up > 0 ? "↑ \(Format.speed(up))" : nil
@@ -241,7 +268,8 @@ extension Torrent: Identifiable {
     /// Pause while it downloads or seeds, Resume once it is stopped; Remove where its client takes a
     /// torrent out with its files.
     var actions: [TorrentAction] {
-        [state == .paused || state == .error ? .resume : .pause] + (removable ? [.remove] : [])
+        if isProcessing { return [] }
+        return [state == .paused || state == .error ? .resume : .pause] + (removable ? [.remove] : [])
     }
 
     /// The ones a swipe from an edge of its row offers: Pause or Resume from the leading edge, Remove from the
@@ -254,8 +282,14 @@ extension Torrent: Identifiable {
     /// mid-word ("MUL-Ti").
     var wrappingName: String { name.replacingOccurrences(of: ".", with: ".\u{200B}") }
 
-    /// Its bar is drawn while it hasn't everything.
-    var showsProgress: Bool { progress < 1 }
+    /// Downloaded bytes say nothing about how far a repair or an unpack has got.
+    var displayProgress: Double? {
+        if isProcessing { return stageProgress }
+        if jobStage == .queued, progress == 0 { return nil }
+        return progress < 1 ? progress : nil
+    }
+
+    var showsProgress: Bool { displayProgress != nil }
 }
 
 extension [Torrent] {
@@ -271,8 +305,8 @@ extension [Torrent] {
 
     /// The ones a filter keeps and the search finds, of a title's alone when one is in focus, in the order
     /// chosen. Ties go by name, then by hash: the list never shuffles between two reads.
-    func shown(_ filter: TorrentFilter, focus: TorrentFocus? = nil, search: String = "", by sort: TorrentSort) -> [Torrent] {
-        self.filter { filter.keeps($0) && (focus?.hashes.contains($0.hash) ?? true) && $0.matches(search) }
+    func shown(_ filter: TorrentFilter, kind: TransferKind = .jobs, focus: TorrentFocus? = nil, search: String = "", by sort: TorrentSort) -> [Torrent] {
+        self.filter { filter.keeps($0, kind: kind) && (focus?.hashes.contains($0.hash) ?? true) && $0.matches(search) }
             .map { (keys: sort.keys($0), torrent: $0) }
             .sorted { one, other in
                 if one.keys != other.keys { return one.keys.lexicographicallyPrecedes(other.keys) }
@@ -299,6 +333,13 @@ extension [Torrent] {
 }
 
 extension Torrents {
+    func processingNote(for client: ServiceState?) -> String? {
+        let missing = processingUnavailable?.filter { client == nil || client?.id == $0.id } ?? []
+        guard !missing.isEmpty else { return nil }
+        let names = missing.map(\.name).joined(separator: ", ")
+        return String(localized: "\(names) didn’t report which jobs are processing.")
+    }
+
     /// "Deluge didn't answer: the torrents it has aren't shown."; nil when every client answered.
     func unavailableLine(for client: ServiceState? = nil) -> String? {
         let clients = unavailableNames ?? unavailable.map { ServiceLook.name($0.rawValue) }

@@ -76,6 +76,8 @@ export const countsOf = (
   })
 }
 
+const processing = (job: ListedTorrent) => job.jobStage !== undefined && job.jobStage !== "queued"
+
 /** A client's torrent as Transfers lists it: its time left only while it downloads and the client can tell. */
 export const torrentOf = (client: ClientInstance, torrent: ListedTorrent): Torrent => {
   const state = torrentStateOf(torrent)
@@ -95,7 +97,9 @@ export const torrentOf = (client: ClientInstance, torrent: ListedTorrent): Torre
     ratio: torrent.ratio,
     ...(tracker === undefined ? {} : { tracker }),
     ...(torrent.added_on === undefined ? {} : { addedAt: torrent.added_on }),
-    removable: canRemove(client)
+    removable: !processing(torrent) && canRemove(client),
+    ...(torrent.jobStage === undefined ? {} : { jobStage: torrent.jobStage }),
+    ...(torrent.stageProgress === undefined ? {} : { stageProgress: torrent.stageProgress })
   }
 }
 
@@ -116,7 +120,7 @@ export const torrentsOf = (
  */
 export class Transfers extends Context.Service<Transfers, {
   readonly read: Effect.Effect<TransfersRead & SilentInstances, HomeOffline>
-  readonly torrents: Effect.Effect<Torrents & SilentInstances, HomeOffline>
+  readonly torrents: (jobStages: boolean) => Effect.Effect<Torrents & SilentInstances, HomeOffline>
   /**
    * Pauses a torrent, resumes it, or removes it from its client with its files. Not found: a
    * torrent its client no longer has; failed: a client that isn't reached, that refused, or that
@@ -144,6 +148,34 @@ export class Transfers extends Context.Service<Transfers, {
           )
         })
 
+      // A job moving to history between reads can appear twice. Read the queue first
+      // and keep the later stage, matching ids only within this instance.
+      const list = (client: ClientInstance, jobStages: boolean) =>
+        Effect.gen(function*() {
+          const answer = yield* reads.read(client.torrentsRead)
+          if (!jobStages || !client.processingRead || Option.isNone(answer)) return { client, answer }
+          const after = yield* reads.read(client.processingRead)
+          if (Option.isNone(after)) return { client, answer, missing: { id: client.id, name: client.name } }
+          const jobs = new Map(answer.value.map((job) => [job.hash.toLowerCase(), job]))
+          for (const job of after.value) jobs.set(job.hash.toLowerCase(), job)
+          return { client, answer: Option.some([...jobs.values()]) }
+        })
+
+      const torrents = (jobStages: boolean) =>
+        Effect.gen(function*() {
+          const clients = downloadClientsOf(yield* linkedHome(link))
+          const answers = yield* Effect.forEach(clients, (client) => list(client, jobStages), {
+            concurrency: "unbounded"
+          })
+          const missing = answers.flatMap(({ missing }) => missing ?? [])
+          const listed = new ClientAnswers<ReadonlyArray<ListedTorrent>>(answers)
+          return {
+            ...torrentsOf(listed),
+            silent: listed.silent.map((client) => client.id),
+            ...(missing.length === 0 ? {} : { processingUnavailable: missing })
+          }
+        })
+
       const failed = (message: string) => new TorrentActionFailed({ message })
 
       /** The first of these calls the client takes; refused by all, the last one's refusal. */
@@ -165,20 +197,18 @@ export class Transfers extends Context.Service<Transfers, {
       const act = (action: TorrentAction, ref: TorrentRef) =>
         Effect.gen(function*() {
           const id = ref.instance ?? ref.client
-          const clientAnswer = (yield* ask((client) => client.torrentsRead)).answers.find(({ client }) =>
-            client.id === id && client.service === ref.client
+          const client = downloadClientsOf(yield* linkedHome(link)).find((each) =>
+            each.id === id && each.service === ref.client
           )
-          const name = clientAnswer?.client.name ?? instanceName(isInstanceId(ref.instance) ? ref.instance : ref.client)
-          if (clientAnswer === undefined) {
-            return yield* Effect.fail(failed(say("transfers.notReached", { name })))
-          }
-          const { answer: torrents, client } = clientAnswer
+          const name = client?.name ?? instanceName(isInstanceId(ref.instance) ? ref.instance : ref.client)
+          if (client === undefined) return yield* Effect.fail(failed(say("transfers.notReached", { name })))
+          const { answer: torrents } = yield* list(client, true)
           if (Option.isNone(torrents)) {
             return yield* Effect.fail(failed(say("transfers.didNotAnswer", { name })))
           }
           const hash = ref.hash.toLowerCase()
           const torrent = torrents.value.find((candidate) => candidate.hash.toLowerCase() === hash)
-          if (torrent === undefined) return yield* Effect.fail(new HttpApiError.NotFound())
+          if (torrent === undefined || processing(torrent)) return yield* Effect.fail(new HttpApiError.NotFound())
           if (action === "remove") {
             if (!canRemove(client)) {
               return yield* Effect.fail(failed(say("transfers.cannotRemoveWithFiles", { name })))
@@ -212,10 +242,7 @@ export class Transfers extends Context.Service<Transfers, {
             ...Option.match(lastDay, { onNone: () => ({}), onSome: (hours) => ({ hours }) })
           })
         ),
-        torrents: Effect.map(
-          ask((client) => client.torrentsRead),
-          (answers) => ({ ...torrentsOf(answers), silent: answers.silent.map((client) => client.id) })
-        ),
+        torrents,
         act
       }
     })

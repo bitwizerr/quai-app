@@ -77,6 +77,7 @@ describe("NZBGet's downloads", () => {
           NZBID: 1,
           NZBName: "A",
           Status: "UNPACKING",
+          PostStageProgress: 625,
           FileSizeLo: 705_032_704,
           FileSizeHi: 1,
           RemainingSizeLo: 0,
@@ -92,6 +93,7 @@ describe("NZBGet's downloads", () => {
       ])
       // Listed in Transfers, it still isn't said seeding, and weighs its 5 GB.
       const [job] = Option.getOrThrow(readBody(nzbgetClient.torrentsRead, unpacking))
+      expect(job).toMatchObject({ jobStage: "unpacking", stageProgress: 0.625 })
       expect([torrentStateOf(job!), job!.size]).toEqual(["downloading", 2 ** 32 + 705_032_704])
     }))
 
@@ -189,6 +191,37 @@ describe("NZBGet in Transfers", () => {
       ["3", "Tears.of.Steel.2012.1080p.WEB.x264-GRP", "paused", true]
     ])
     expect([seeds(nzbgetClient), canRemove(nzbgetClient)]).toEqual([false, true])
+  })
+
+  it("only the current stage has progress, never a queued, finished or unmeasured job", () => {
+    const group = (JSON.parse(body("listgroups")) as { result: Array<object> }).result[0]
+    const result = [
+      "QUEUED",
+      "PP_QUEUED",
+      "VERIFYING_SOURCES",
+      "REPAIRING",
+      "MOVING",
+      "EXECUTING_SCRIPT",
+      "POST_UNPACK_RENAMING",
+      "POST_DOWNLOAD_RENAMING",
+      "QS_QUEUED",
+      "QS_EXECUTING",
+      "PP_FINISHED"
+    ]
+      .map((Status, index) => ({ ...group, Status, PostStageProgress: [123, 200, 250, -1, 1001, "unknown"][index] }))
+    const jobs = Option.getOrThrow(readBody(nzbgetClient.torrentsRead, JSON.stringify({ result })))
+    expect(jobs.map((job) => [job.jobStage, job.stageProgress])).toEqual([
+      ["queued", undefined],
+      ["waiting", undefined],
+      ["verifying", 0.25],
+      ["repairing", undefined],
+      ["moving", undefined],
+      ["runningScript", undefined],
+      ["processing", undefined],
+      ["processing", undefined],
+      ["waiting", undefined],
+      ["runningScript", undefined]
+    ])
   })
 
   it("what it didn't do, it answers 200 to: a result of false, or an error", () => {

@@ -21,11 +21,13 @@ export const TransfersHandlers = HttpApiBuilder.group(QuaiApi, "transfers", (han
       })).handle("torrents", () =>
         Effect.gen(function*() {
           const appReads = yield* AppReads.ofRequest
-          const { silent, ...torrentsRead } = appReads.readableUnavailableNames(yield* transfers.torrents)
+          const stages = appReads.has("jobStages") && appReads.has("usenetClients")
+          const { silent, ...torrentsRead } = appReads.readableUnavailableNames(yield* transfers.torrents(stages))
+          const visible = torrentsRead.torrents.filter((torrent) => appReads.readsService(torrent.client))
           return {
             ...torrentsRead,
             torrents: appReads.readableInstances(
-              torrentsRead.torrents.filter((torrent) => appReads.readsService(torrent.client))
+              stages ? visible : visible.map(({ jobStage: _stage, stageProgress: _progress, ...torrent }) => torrent)
             ),
             unavailable: appReads.readableSilentServices(torrentsRead.unavailable, silent)
           }

@@ -365,6 +365,25 @@ struct AppScreenshots {
         Self.screenshot(window, "06-service-tiles-large-home")
     }
 
+    /// Processing can be all that remains once the queue is empty.
+    @Test(.enabled(if: everyScreen, "not a main screen")) func usenetProcessing() async throws {
+        let connection = Connection()
+        let sab = ServiceState(service: .sabnzbd, answers: true)
+        let nzb = ServiceState(service: .nzbget, answers: true)
+        let active = Torrent(hash: "one", name: "Northern Lights", client: .sabnzbd, state: .downloading, progress: 0.62, sizeBytes: 4_000_000_000, down: 12_000_000, up: 0, remainingSeconds: 127, ratio: 0, removable: true)
+        let queued = Torrent(hash: "two", name: "The Glass Coast", client: .sabnzbd, state: .downloading, progress: 0, sizeBytes: 2_000_000_000, down: 0, up: 0, ratio: 0, removable: true, jobStage: .queued)
+        let moving = Torrent(hash: "three", name: "Open Skies", client: .sabnzbd, state: .downloading, progress: 1, sizeBytes: 800_000_000, down: 0, up: 0, ratio: 0, removable: false, jobStage: .moving)
+        let unpacking = Torrent(hash: "four", name: "Silver Valley", client: .nzbget, state: .downloading, progress: 1, sizeBytes: 7_200_000_000, down: 0, up: 0, ratio: 0, removable: false, jobStage: .unpacking, stageProgress: 0.78)
+        for (name, jobs) in [("queue", [active, queued, unpacking]), ("only", [moving])] {
+            connection.services = .init(items: jobs.count == 1 ? [sab] : [sab, nzb])
+            connection.torrents = .init(torrents: jobs, unavailable: [])
+            let screen = NavigationStack { TransfersView() }.tint(.quaiAccent).environment(\.scenePhase, .inactive)
+            let window = try Self.show(screen, connection)
+            try await Self.settle()
+            Self.screenshot(window, "processing-\(name)")
+        }
+    }
+
     /// The Machine tile (GLOSSARY), small beside Transfers, then large, with all its measures.
     @Test func homeMachine() async throws {
         let connection = try await Self.pairedConnection()

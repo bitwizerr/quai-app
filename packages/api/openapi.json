@@ -9677,11 +9677,33 @@
             "items": {
               "type": "string"
             }
+          },
+          "processingUnavailable": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceInstance"
+            }
           }
         },
         "required": [
           "torrents",
           "unavailable"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceInstance": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "additionalProperties": false
       },
@@ -9737,6 +9759,12 @@
           },
           "removable": {
             "type": "boolean"
+          },
+          "jobStage": {
+            "$ref": "#/components/schemas/JobStage"
+          },
+          "stageProgress": {
+            "type": "number"
           }
         },
         "required": [
@@ -9753,6 +9781,19 @@
         ],
         "additionalProperties": false
       },
+      "JobStage": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "waiting",
+          "verifying",
+          "repairing",
+          "unpacking",
+          "moving",
+          "runningScript",
+          "processing"
+        ]
+      },
       "TorrentState": {
         "type": "string",
         "enum": [
@@ -9761,22 +9802,6 @@
           "paused",
           "error"
         ]
-      },
-      "ServiceInstance": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "additionalProperties": false
       },
       "Transfers": {
         "type": "object",

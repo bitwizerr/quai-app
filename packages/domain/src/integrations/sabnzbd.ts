@@ -1,4 +1,4 @@
-import { say } from "@quai/api"
+import { type JobStage, say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
@@ -70,7 +70,9 @@ const pausedIn = (queue: Queue["queue"]) => (slot: Slot) => queue.paused === tru
  * paused. Of the jobs in an answer, the first not paused that leads the queue or has started.
  */
 const takingSpeed = (queue: Queue["queue"]): Slot | undefined =>
-  queue.slots.find((slot) => !pausedIn(queue)(slot) && (slot.index === 0 || Number(slot.mbleft) < Number(slot.mb)))
+  queue.slots.find((slot) =>
+    slot.status !== "Queued" && !pausedIn(queue)(slot) && (slot.index === 0 || Number(slot.mbleft) < Number(slot.mb))
+  )
 
 const speedOf = (queue: Queue["queue"]) => Math.round(Number(queue.kbpersec) * 1024) || 0
 
@@ -93,15 +95,22 @@ const ProgressOfQueue = readAs(
   ({ queue }) => queue.slots.map(going(queue)).map(({ paused: _paused, ...progress }) => progress)
 )
 
-const ListedOfQueue = readAs(Queue, Schema.Array(ListedTorrent), ({ queue }) =>
-  queue.slots.map((slot) =>
-    listedJob({
-      ...going(queue)(slot),
+const ListedOfQueue = readAs(Queue, Schema.Array(ListedTorrent), ({ queue }) => {
+  const progress = going(queue)
+  const active = takingSpeed(queue)
+  return queue.slots.map((slot) => {
+    const job = progress(slot)
+    // SABnzbd also calls jobs waiting behind the first one "Downloading".
+    const queued = !job.paused && (slot.status === "Queued" || (slot !== active && active !== undefined))
+    return listedJob({
+      ...job,
+      ...(queued ? { jobStage: "queued" as const } : {}),
       name: slot.filename,
       size: Math.round(Number(slot.mb) * megabyte) || 0,
       ...(slot.time_added === undefined ? {} : { added_on: slot.time_added })
     })
-  ))
+  })
+})
 
 const TransferOfQueue = readAs(Queue, Transfer, ({ queue }) => ({
   dl_info_speed: speedOf(queue),
@@ -114,6 +123,48 @@ const VersionOfQueue = readAs(Queue, Schema.String, ({ queue }) => queue.version
 const History = Schema.Struct({
   history: Schema.Struct({ slots: Schema.Array(Schema.Struct({ nzo_id: Schema.String, status: Schema.String })) })
 })
+
+// "Queued" in history waits for processing. In the queue it waits to download.
+const processingStages: Readonly<Record<string, JobStage>> = {
+  Queued: "waiting",
+  QuickCheck: "verifying",
+  Verifying: "verifying",
+  Repairing: "repairing",
+  Fetching: "repairing",
+  Extracting: "unpacking",
+  Moving: "moving",
+  Running: "runningScript"
+}
+
+const Processing = Schema.Struct({
+  history: Schema.Struct({
+    slots: Schema.Array(Schema.Struct({
+      nzo_id: Schema.String,
+      status: Schema.String,
+      name: Schema.optional(Schema.String),
+      bytes: Schema.optional(Schema.Number)
+    }))
+  })
+})
+
+const ProcessingOfHistory = readAs(
+  Processing,
+  Schema.Array(ListedTorrent),
+  ({ history }) =>
+    history.slots.flatMap((slot) => {
+      if (!Object.hasOwn(processingStages, slot.status) || !slot.name) return []
+      return [listedJob({
+        hash: slot.nzo_id,
+        name: slot.name,
+        size: slot.bytes ?? 0,
+        jobStage: processingStages[slot.status],
+        paused: false,
+        progress: 1,
+        dlspeed: 0,
+        eta: unknownEta
+      })]
+    })
+)
 
 /** The jobs it finished taking; one that failed is left out, as one it no longer has: Radarr and Sonarr grab another. */
 const ProgressOfHistory = readAs(
@@ -166,6 +217,13 @@ export const sabnzbdClient = {
   transferRead: read(TransferOfQueue),
   versionRead: read(VersionOfQueue),
   torrentsRead: read(ListedOfQueue),
+  processingRead: {
+    service,
+    path: api(`mode=history&status=${Object.keys(processingStages).join(",")}&limit=100`),
+    schema: ProcessingOfHistory,
+    // Home can read the queue before Transfers opens. Its next answer must not meet older history.
+    keptMs: 0
+  },
   notConnectable: {},
   pausing: {
     pause: (ids) => [queueCall("pause", ids)],

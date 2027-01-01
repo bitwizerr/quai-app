@@ -181,6 +181,43 @@ describe("SABnzbd in Transfers and its service tile", () => {
     })
   })
 
+  it("only the jobs still being processed, with no percentage inferred from their downloaded bytes", () => {
+    const statuses = [
+      "Queued",
+      "QuickCheck",
+      "Verifying",
+      "Repairing",
+      "Fetching",
+      "Extracting",
+      "Moving",
+      "Running",
+      "Completed",
+      "Failed",
+      "Unknown"
+    ]
+    const slots = statuses.map((status) => ({ status, name: status, nzo_id: status, bytes: 100 }))
+    const jobs = Option.getOrThrow(readBody(sabnzbdClient.processingRead, JSON.stringify({ history: { slots } })))
+    expect(jobs.map((job) => job.jobStage)).toEqual([
+      "waiting",
+      "verifying",
+      "verifying",
+      "repairing",
+      "repairing",
+      "unpacking",
+      "moving",
+      "runningScript"
+    ])
+    expect(jobs.every((job) => job.stageProgress === undefined)).toBe(true)
+    expect(Option.getOrThrow(readBody(sabnzbdClient.processingRead, noHistory))).toEqual([])
+  })
+
+  it("queued at the head while idle is still waiting to download", () => {
+    const slot = { nzo_id: "SABnzbd_nzo_a", filename: "A", status: "Queued", index: 0, mb: "1", mbleft: "1" }
+    const queue = { version: "4.5.5", kbpersec: "0.00", slots: [slot] }
+    const [job] = Option.getOrThrow(readBody(sabnzbdClient.torrentsRead, JSON.stringify({ queue })))
+    expect(job).toMatchObject({ jobStage: "queued", dlspeed: 0 })
+  })
+
   it("a queue paused whole: its jobs are paused, whatever each says of itself", () => {
     // Recorded on a queue paused whole: the job itself still says `Queued`.
     const whole = JSON.stringify({

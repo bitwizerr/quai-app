@@ -197,8 +197,8 @@ struct TorrentsTests {
         let torrent = ServiceState(service: .qbittorrent, answers: true)
         let jobs = TransferKind([sab, nzb, .init(service: .sonarr, answers: true)])
         #expect(jobs == .jobs)
-        #expect(jobs.filters.map { $0.title(for: jobs) } == ["All", "Downloading", "Paused"])
-        #expect(jobs.filters == [.all, .downloading, .stopped])
+        #expect(jobs.filters.map { $0.title(for: jobs) } == ["All", "Downloading", "Processing", "Paused"])
+        #expect(jobs.filters == [.all, .downloading, .processing, .stopped])
         #expect(!jobs.sorts.contains(.ratio))
         #expect(jobs.sort(.ratio) == .activity)
         #expect(jobs.sort(.size) == .size)
@@ -209,10 +209,80 @@ struct TorrentsTests {
         #expect(TransferKind([torrent]) == .torrents)
         #expect(TransferKind([sab, torrent]) == .mixed)
         for kind in [TransferKind.torrents, .mixed] {
-            #expect(kind.filters == TorrentFilter.allCases)
+            #expect(kind.filters == [.all, .downloading, .seeding, .stopped])
             #expect(kind.sorts == TorrentSort.allCases)
             #expect(kind.sort(.ratio) == .ratio)
         }
+    }
+
+    @Test func mixedDownloadsIncludeJobsWaitingAndProcessing() throws {
+        var queued = try torrent("Queued", "downloading", progress: 0)
+        queued.client = .sabnzbd
+        queued.jobStage = .queued
+        var processing = try torrent("Unpacking", "downloading", progress: 0.999)
+        processing.client = .nzbget
+        processing.jobStage = .unpacking
+        let all = try [queued, processing, torrent("Active", "downloading"), torrent("Seed"), torrent("Paused", "paused")]
+        #expect(names(all.shown(.downloading, kind: .mixed, by: .name)) == ["Active", "Queued", "Unpacking"])
+        #expect(names(all.shown(.downloading, kind: .mixed, search: "pack", by: .name)) == ["Unpacking"])
+        #expect([queued, processing].shown(.downloading, kind: .jobs, by: .name).isEmpty)
+        #expect(names([queued, processing].shown(.processing, kind: .jobs, by: .name)) == ["Unpacking"])
+    }
+
+    @Test func progressSortKeepsQueuedJobsFirstEvenWithoutABar() throws {
+        var queued = try torrent("Queued", "downloading", progress: 0)
+        queued.client = .sabnzbd
+        queued.jobStage = .queued
+        var unpacking = try torrent("Unpacking", "downloading")
+        unpacking.client = .nzbget
+        unpacking.jobStage = .unpacking
+        unpacking.stageProgress = 0.25
+        let all = try [torrent("Done"), torrent("Active", "downloading", progress: 0.5), unpacking, queued]
+        #expect(names(all.shown(.all, by: .progress)) == ["Queued", "Unpacking", "Active", "Done"])
+    }
+
+    @Test func aJobKeepsItsIdentityButOnlyItsCurrentStageShowsProgress() throws {
+        var job = try torrent("One", "downloading", progress: 0)
+        job.client = .nzbget
+        let id = job.id
+        job.jobStage = .queued
+        #expect(job.stateLine == "Queued")
+        #expect(!job.showsProgress)
+        #expect(!TorrentFilter.downloading.keeps(job))
+        #expect(!TorrentFilter.processing.keeps(job))
+        #expect(job.actions == [.pause, .remove])
+        job.progress = 0.999
+        job.jobStage = .unpacking
+        #expect(job.id == id)
+        #expect(job.stateLine == "Unpacking")
+        #expect(!job.showsProgress)
+        #expect(job.actions.isEmpty)
+        #expect(!TorrentFilter.downloading.keeps(job))
+        #expect(TorrentFilter.processing.keeps(job))
+        job.stageProgress = 0.625
+        #expect(job.showsProgress)
+        #expect(job.displayProgress == 0.625)
+        #expect(job.stateLine == "Unpacking · \(Format.percent(0.625))")
+        #expect([job].shown(.processing, search: "One", by: .progress) == [job])
+        #expect(TorrentFilter.processing.noneLine(kind: .jobs) == "Nothing is processing.")
+    }
+
+    @Test func missingProcessingJobsHideAnEmptyQueueButNotAnEmptyFilter() throws {
+        let read = Torrents(torrents: [], unavailable: [], processingUnavailable: [.init(id: "sabnzbd", name: "SABnzbd")])
+        let note = read.processingNote(for: nil)
+        #expect(!read.torrents.showsEmptyMessage(for: [], unavailable: note))
+        var job = try torrent("One", "downloading")
+        job.client = .sabnzbd
+        let shown = [job].shown(.processing, by: .name)
+        #expect([job].showsEmptyMessage(for: shown, unavailable: note))
+    }
+
+    @Test func missingProcessingJobsAreReportedOnlyForTheirClient() {
+        let client = ServiceState(service: .sabnzbd, answers: true)
+        let read = Torrents(torrents: [], unavailable: [], processingUnavailable: [.init(id: "sabnzbd", name: "SABnzbd")])
+        #expect(read.processingNote(for: client) == "SABnzbd didn’t report which jobs are processing.")
+        #expect(read.processingNote(for: .init(service: .nzbget, answers: true)) == nil)
+        #expect(read.processingNote(for: nil) == read.processingNote(for: client))
     }
 
     @Test func beforeServicesAnswerTransfersGoesByTheClientsItCanSee() throws {

@@ -40,8 +40,9 @@ struct TransfersView: View {
     var body: some View {
         let kind = transferKind
         let torrents = (read?.torrents ?? []).of(client)
-        let shown = torrents.shown(filter, focus: focus, search: search, by: kind.sort(sort))
+        let shown = torrents.shown(filter, kind: kind, focus: focus, search: search, by: kind.sort(sort))
         let unavailable = read?.unavailableLine(for: client)
+        let processingNote = read?.processingNote(for: client)
         let failure = kind == .torrents ? String(localized: "Can't read the torrents") : String(localized: "Can't read the transfers")
         Screen(swipeableRows: true) {
             ScreenHeader(title: String(localized: "Transfers"), subtitle: read == nil ? nil : torrents.summary(for: kind)) {
@@ -58,10 +59,11 @@ struct TransfersView: View {
             SegmentedPicker(title: String(localized: "Show"), selection: $filter, options: kind.filters) {
                 $0.title(for: kind)
             }
-            ReadStates(\.torrents, failing: failure, isEmpty: torrents.showsEmptyMessage(for: shown, unavailable: unavailable)) {
+            ReadStates(\.torrents, failing: failure, isEmpty: torrents.showsEmptyMessage(for: shown, unavailable: unavailable ?? processingNote)) {
                 if let unavailable {
                     ScreenNote(unavailable)
                 }
+                if let processingNote { ScreenNote(processingNote) }
             } empty: {
                 MessageTile(title: kind.emptyTitle, message: filter.noneLine(search: search, kind: kind), systemImage: "arrow.up.arrow.down", color: Palette.transfers)
             }
@@ -157,15 +159,20 @@ private struct TorrentRow: View {
                 .font(QuaiFont.bodyEmphasized)
                 .foregroundStyle(Palette.primaryText)
                 .lineLimit(2)
-            if torrent.showsProgress {
-                ProgressBar(value: torrent.progress, color: color)
+            if let progress = torrent.displayProgress {
+                ProgressBar(value: progress, color: color)
                     .padding(.vertical, 4)
             }
-            Text(torrent.stateLine)
-                .font(QuaiFont.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(torrent.state == .error ? Palette.alert : Palette.secondaryText)
-                .rolls(with: torrent.stateLine)
+            HStack(spacing: 6) {
+                if torrent.isProcessing, !torrent.showsProgress, torrent.jobStage != .waiting {
+                    ProgressView().controlSize(.small).accessibilityHidden(true)
+                }
+                Text(torrent.stateLine)
+            }
+            .font(QuaiFont.subheadline.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(torrent.state == .error ? Palette.alert : Palette.secondaryText)
+            .rolls(with: torrent.stateLine)
             Text(torrent.detail(namesClient: namesClient))
                 .font(QuaiFont.caption)
                 .monospacedDigit()
