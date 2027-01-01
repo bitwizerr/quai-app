@@ -4,12 +4,16 @@ import SwiftUI
 struct JobHistoryView: View {
     @Environment(Connection.self) private var connection
     @Environment(\.scenePhase) private var scenePhase
-    @State var client: ServiceState?
+    @State private var client: ServiceState?
     @State private var result = JobResult.all
     @State private var search = ""
     @FocusState private var searching: Bool
     private static let pageSize = 25
     @State private var limit = pageSize
+
+    init(client: ServiceState?) {
+        _client = State(initialValue: client)
+    }
 
     var body: some View {
         let list = JobHistoryList(connection.jobHistory, client: client)
