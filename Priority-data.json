@@ -1,0 +1,97 @@
+{
+  "source": "Synthetic iOS rows from AppScreenshots.jobPriority. Row hashes are screen fixtures, not live client IDs.",
+  "levels": {
+    "SABnzbd": {
+      "high": 1,
+      "normal": 0,
+      "low": -1
+    },
+    "NZBGet": {
+      "veryHigh": 100,
+      "high": 50,
+      "normal": 0,
+      "low": -50,
+      "veryLow": -100
+    }
+  },
+  "jobs": [
+    {
+      "hash": "one",
+      "client": "SABnzbd",
+      "name": "Northern Lights",
+      "sizeBytes": 4000000000,
+      "stage": "downloading",
+      "progress": 0.62,
+      "priority": "normal",
+      "selected": "high"
+    },
+    {
+      "hash": "two",
+      "client": "SABnzbd",
+      "name": "The Glass Coast",
+      "sizeBytes": 2000000000,
+      "stage": "queued",
+      "progress": 0,
+      "priority": "high"
+    },
+    {
+      "hash": "3",
+      "client": "NZBGet",
+      "name": "Winter Sun",
+      "sizeBytes": 800000000,
+      "stage": "paused",
+      "progress": 0.3,
+      "priority": "veryLow",
+      "selected": "veryHigh"
+    },
+    {
+      "hash": "4",
+      "client": "NZBGet",
+      "name": "Open Skies",
+      "sizeBytes": 900000000,
+      "stage": "unpacking",
+      "stageProgress": 0.78
+    },
+    {
+      "hash": "five",
+      "client": "qBittorrent",
+      "name": "Silver Valley",
+      "sizeBytes": 750000000,
+      "stage": "seeding",
+      "ratio": 1.5
+    }
+  ],
+  "apiCases": [
+    {
+      "case": "Two SABnzbd instances, identical job ID. Advance the test clock one second and edit the second instance.",
+      "before": [
+        "normal",
+        "normal"
+      ],
+      "after": [
+        "normal",
+        "high"
+      ],
+      "commandCount": 1,
+      "reply": {
+        "position": 0
+      }
+    },
+    {
+      "case": "NZBGet second instance, select Very low on job 2.",
+      "params": [
+        "GroupSetPriority",
+        "-100",
+        [
+          2
+        ]
+      ],
+      "success": {
+        "result": true
+      },
+      "refusal": {
+        "result": false
+      }
+    }
+  ]
+}

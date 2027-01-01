@@ -1,0 +1,67 @@
+Quai • 40ceead8feb332eb69b89a7d30f3de912ed895e0
+
+iPhone Duo • 836 passed and 50 skipped in the default run. The skipped tests require the preview server.
+SwiftFormat, SwiftLint and the compiled catalog check passed.
+
+Selected results
+✔ Suite ConnectionLastReadTests passed after 0.015 seconds.
+✔ Test priorityFollowsTheJobThroughSearchAndScopeWithoutChangingSwipes() passed after 0.010 seconds.
+✔ Test onlyChoicesOfferedForThisJobCanBeSent() passed after 0.001 seconds.
+​✔ Test oneWriteThenAFreshQueueEvenWhenTheJobHasGone(refused:) with 2 test cases passed after 0.006 seconds.
+✔ Suite JobPriorityTests passed after 0.018 seconds.
+✔ Suite ScreenTests passed after 5.965 seconds.
+✔ Suite ServiceTileTests passed after 0.031 seconds.
+✔ Test mixedDownloadsIncludeJobsWaitingAndProcessing() passed after 0.001 seconds.
+✔ Test progressSortKeepsQueuedJobsFirstEvenWithoutABar() passed after 0.001 seconds.
+✔ Suite TorrentsTests passed after 0.014 seconds.
+✔ Suite TransfersTests passed after 0.169 seconds.
+✔ Test run with 886 tests in 118 suites passed after 13.797 seconds.
+** TEST SUCCEEDED **
+
+iPhone Duo · en • opt-in preview tests
+✔ Test jobPriority() passed after 4.044 seconds.
+✔ Test usenetProcessing() passed after 3.444 seconds.
+✔ Test usenetTransfers() passed after 7.048 seconds.
+✔ Test run with 3 tests in 1 suite passed after 14.539 seconds.
+** TEST EXECUTE SUCCEEDED **
+
+iPhone Duo · fr • opt-in preview tests
+✔ Test jobPriority() passed after 4.030 seconds.
+✔ Test usenetProcessing() passed after 3.652 seconds.
+✔ Test usenetTransfers() passed after 7.294 seconds.
+✔ Test run with 3 tests in 1 suite passed after 14.980 seconds.
+** TEST EXECUTE SUCCEEDED **
+
+iPhone 17e · en • opt-in preview tests
+✔ Test jobPriority() passed after 4.723 seconds.
+✔ Test usenetProcessing() passed after 3.398 seconds.
+✔ Test usenetTransfers() passed after 7.297 seconds.
+✔ Test run with 3 tests in 1 suite passed after 15.426 seconds.
+** TEST EXECUTE SUCCEEDED **
+
+iPhone 17e · fr • opt-in preview tests
+✔ Test jobPriority() passed after 3.849 seconds.
+✔ Test usenetProcessing() passed after 3.601 seconds.
+✔ Test usenetTransfers() passed after 7.763 seconds.
+✔ Test run with 3 tests in 1 suite passed after 15.216 seconds.
+** TEST EXECUTE SUCCEEDED **
+
+iPhone Duo • en • temporary local XCUITest harness, synthetic transport
+t =     9.81s Added attachment named 'sabnzbd-actions'
+t =    13.30s Added attachment named 'sabnzbd-choices'
+t =    16.35s Added attachment named 'sabnzbd-changed'
+t =    25.50s Added attachment named 'nzbget-actions'
+t =    28.94s Added attachment named 'nzbget-choices'
+t =    32.01s Added attachment named 'nzbget-changed'
+Executed 1 test, with 0 failures (0 unexpected) in 34.271 (34.272) seconds
+** TEST SUCCEEDED **
+
+iPhone Duo • fr • temporary local XCUITest harness, synthetic transport
+t =     7.60s Added attachment named 'fr-sabnzbd-actions'
+t =    11.02s Added attachment named 'fr-sabnzbd-choices'
+t =    14.24s Added attachment named 'fr-sabnzbd-changed'
+t =    23.40s Added attachment named 'fr-nzbget-actions'
+t =    26.83s Added attachment named 'fr-nzbget-choices'
+t =    29.93s Added attachment named 'fr-nzbget-changed'
+Executed 1 test, with 0 failures (0 unexpected) in 32.122 (32.125) seconds
+** TEST EXECUTE SUCCEEDED **

@@ -1,0 +1,184 @@
+Quai • 40ceead8feb332eb69b89a7d30f3de912ed895e0
+
+Before separating qBittorrent's numeric field from Usenet job priority
+FAIL  test/demo.test.ts > the demo home > fills the app's screens, every service read
+FAIL  test/integrations/qbittorrent.test.ts > qBittorrent's torrents, for Transfers > a torrent's numeric priority does not turn it into a Usenet job or lose the queue
+Tests  2 failed | 25 passed (27)
+
+After the fix
+Tests  27 passed (27)
+
+Final focused run • 171 tests included in the workspace total
+✓ test/integrations/qbittorrent.test.ts > qBittorrent > watches the torrents of the activities whose step shows progress, in one stable watch 1ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent > asks nothing about a grab sent to a Usenet client: its job id is no torrent's 0ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent > reads progress, speed and ETA from the torrents; an unknown ETA is left out 3ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent > a grab qBittorrent no longer has is removed, once the client had a minute to add it 0ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent > the read reports the removed grabs with the progress of the others 2ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent's connection (Not connectable) > one watch of its transfer info every minute, while the home watches Not connectable and reaches it 0ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent's connection (Not connectable) > connectable on the first answer (one left from before a restart ends); not connectable since the first answer that isn't 1ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent's connection (Not connectable) > qBittorrent no longer answering ends the streak silently: marked, then over at the next tick 0ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent's connection (Not connectable) > a 5xx or a failed read is qBittorrent not answering 1ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent's connection (Not connectable) > reads qBittorrent's answer; one it couldn't give, or can't be read, says nothing; the heartbeat says again what goes on 5ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent's finished torrents > what each took and sent, as it answered them: its own words, read as they come 0ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent's torrents, for Transfers > a torrent's numeric priority does not turn it into a Usenet job or lose the queue 0ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent's torrents, for Transfers > every torrent, in one call, read as qBittorrent says them 0ms
+✓ test/integrations/qbittorrent.test.ts > qBittorrent's torrents, for Transfers > none: an empty list 0ms
+✓ test/integrations/nzbget.test.ts > NZBGet's downloads > two watches while a job is followed, of its whole queue and its history: it lists every job 2ms
+✓ test/integrations/nzbget.test.ts > NZBGet's downloads > a job's id is Radarr's own, 32 characters: no torrent's hash, no SABnzbd job 0ms
+✓ test/integrations/nzbget.test.ts > NZBGet's downloads > the jobs followed are picked in its queue by the id Radarr gave them; a job's speed is its own average 5ms
+✓ test/integrations/nzbget.test.ts > NZBGet's downloads > all taken and still in the queue while it unpacks: done 2ms
+✓ test/integrations/nzbget.test.ts > NZBGet's downloads > in its history once done; moved there between two reads, it isn't removed 6ms
+✓ test/integrations/nzbget.test.ts > NZBGet's downloads > in neither after that moment, failed or deleted: removed 3ms
+✓ test/integrations/nzbget.test.ts > NZBGet's downloads > another download followed changes its questions: Quai Home sends its answers again, though they list the same jobs 3ms
+✓ test/integrations/nzbget.test.ts > NZBGet's downloads > NZBGet refusing its login says nothing: nothing is removed 2ms
+✓ test/integrations/nzbget.test.ts > NZBGet in Transfers > NZBGet priorities are presets on queue jobs only, never a guess for a custom value 1ms
+✓ test/integrations/nzbget.test.ts > NZBGet in Transfers > sets the priority of one group and accepts only a true result 1ms
+✓ test/integrations/nzbget.test.ts > NZBGet in Transfers > its speed and what it took since it started, for the Transfer readings; nothing sent 1ms
+✓ test/integrations/nzbget.test.ts > NZBGet in Transfers > its jobs by NZBGet's own number, downloading or paused, a time left only for the one that downloads 0ms
+✓ test/integrations/nzbget.test.ts > NZBGet in Transfers > only the current stage has progress, never a queued, finished or unmeasured job 0ms
+✓ test/integrations/nzbget.test.ts > NZBGet in Transfers > what it didn't do, it answers 200 to: a result of false, or an error 0ms
+✓ test/integrations/downloadClients.test.ts > the home's download clients > every one Quai Home reaches, in the order Quai names them; none without 1ms
+✓ test/integrations/downloadClients.test.ts > the home's download clients > those Free up space removes from: not rTorrent, which deletes no file 0ms
+✓ test/integrations/downloadClients.test.ts > the home's download clients > those whose finished torrents are read: the ones that seed, not SABnzbd 0ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every client > each client reached is asked; the one that has it says its progress, the other nothing of it 7ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every client > removed once no client has it, each having answered about it 2ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every client > a client that stops answering says nothing: nothing is removed until it answers again 3ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every client > a client's answer about other downloads doesn't count for one it wasn't asked about 1ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every client > the clients of one home share what they said; a home with one client is as before 1ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every instance of a client > each instance is asked at its own; the one that has it says its progress 1ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every instance of a client > removed once neither has it, each having answered; not while one is silent 1ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every instance of a client > never because an instance was taken out of Quai: it may still have it 1ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every instance of a client > removed from the instance that has it, though another was taken out of Quai while it downloaded 1ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every instance of a client > never because its client is reached at another address: the one before may still have it 1ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every instance of a client > each instance's connection is its own alert, under its name 1ms
+✓ test/integrations/downloadClients.test.ts > a download, looked for in every instance of a client > one renamed while not connectable: still so, under its new name; one taken out leaves nothing behind 1ms
+✓ test/integrations/downloadClients.test.ts > a download client's words, in French > removed from the client; not connectable in a word of its own, its reason after it; no longer answering 0ms
+✓ test/integrations/downloadClients.test.ts > the Transfers tile, with several download clients > their speeds together; one that didn't answer is named, and counts for nothing 0ms
+✓ test/integrations/downloadClients.test.ts > the Transfers tile, with several download clients > one client: its own; idle: zeros; none answered: no speeds; no client: nothing 0ms
+✓ test/integrations/downloadClients.test.ts > Transfers' torrents > what a torrent does now: stopped, unable to go on, else seeding once it has everything 0ms
+✓ test/integrations/downloadClients.test.ts > Transfers' torrents > a torrent as the app lists it: its hash in small letters, its tracker's host, its time left 0ms
+✓ test/integrations/downloadClients.test.ts > Transfers' torrents > no time left once it seeds, while paused, or when the client can't tell; no tracker when none works; no date when none is said 1ms
+✓ test/integrations/downloadClients.test.ts > Transfers' torrents > several clients: their torrents one after the other; one that didn't answer is named 0ms
+✓ test/integrations/downloadClients.test.ts > Transfers' torrents > a client with none: nothing listed; none answering: all named; no client: nothing 0ms
+✓ test/integrations/downloadClients.test.ts > pausing and resuming a torrent, in each client's own words > Deluge: its torrents paused and resumed by its RPC; an error is its refusal 1ms
+✓ test/integrations/downloadClients.test.ts > pausing and resuming a torrent, in each client's own words > Transmission: a 200 that isn't a success is its refusal 0ms
+✓ test/integrations/downloadClients.test.ts > pausing and resuming a torrent, in each client's own words > rTorrent: a fault in its answer is its refusal 1ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd's downloads > two watches of the jobs followed, their ids in SABnzbd's own case: its queue, and its history 2ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd's downloads > each client is asked about the downloads that can be its own: a job isn't a torrent's hash 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd's downloads > the job it takes has the queue's speed and its time left; the one waiting, its turn's 3ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd's downloads > a paused job, and one of a queue paused whole, tell no time left 1ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd's downloads > once it has all of it, the job is in its history: done, while it unpacks and after 1ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd's downloads > moved from the queue to the history between two reads, it isn't removed 2ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd's downloads > in neither after that moment, it is removed: deleted in SABnzbd, or failed 1ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd's downloads > its history not read yet, or not answering, nothing is removed 1ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd's downloads > in a home without SABnzbd, a job is no client's: never asked for, never removed 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > only ordinary priorities on active or queued jobs can be changed without resuming a job 1ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > sets one SABnzbd priority and requires a nonnegative queue position 1ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > one read of its whole queue says its jobs, its speed and its version 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > its jobs as Transfers lists them: downloading or paused, never seeding, no ratio, no tracker 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > only the jobs still being processed, with no percentage inferred from their downloaded bytes 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > queued at the head while idle is still waiting to download 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > a queue paused whole: its jobs are paused, whatever each says of itself 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > a job all taken but still in the queue isn't said seeding 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > its tile counts its jobs and what they weigh, no seeding: it seeds nothing 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > a time left in hours, or in days past one; none it can tell while nothing comes down 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > pauses, resumes and removes its jobs with their files, by the ids it listed them with 0ms
+✓ test/integrations/sabnzbd.test.ts > SABnzbd in Transfers and its service tile > what it didn't do, it answers 200 to: read as a refusal 0ms
+✓ test/services.test.ts > a service on the tile > one that didn't answer says since when only while its service down alert is on 1ms
+✓ test/services.test.ts > where the tile opens a service's site > its web addresses in Quai Home's order; none given, no link 0ms
+✓ test/services.test.ts > what a service says of itself, for its service tile > a download client: its torrents, those it seeds, what they weigh; none, zeros 0ms
+✓ test/services.test.ts > what a service says of itself, for its service tile > planned deletions: how many go, when the first goes, the space back; none planned, no moment 0ms
+✓ test/services.test.ts > what a service says of itself, for its service tile > Cleanuparr: its downloads with strikes, and its next run when it has one it can read 0ms
+✓ test/services.test.ts > what a service says of itself, for its service tile > Prowlarr: the indexers it uses, and those failing when it said which 0ms
+✓ test/services.test.ts > what a service says of itself, for its service tile > Sonarr: a series it doesn't monitor wants nothing, and one with more files than episodes counted wants none 0ms
+✓ test/services.test.ts > what a service says of itself, for its service tile > a version, without what a service writes around it 0ms
+✓ test/services.test.ts > GET /api/services > Radarr: its version, the later one it can be updated to, its movies 55ms
+✓ test/services.test.ts > GET /api/services > Radarr on its latest version names no later one; its version not answered, its figures still 23ms
+✓ test/services.test.ts > GET /api/services > Prowlarr's failing indexers are kept a minute; a pull reads them anew 18ms
+✓ test/services.test.ts > GET /api/services > a service that says nothing more than its figures has no version 17ms
+✓ test/services.test.ts > GET /api/services > a service that doesn't answer is asked nothing more, and says nothing of itself 15ms
+✓ test/services.test.ts > GET /api/services > Jellyfin: its version and what its library holds 14ms
+✓ test/services.test.ts > GET /api/services > Plex: its version without its build, and its library's totals; one total not answered, no figures 27ms
+✓ test/services.test.ts > GET /api/services > Plex not answering one of its totals: no figures, rather than a library half counted 12ms
+✓ test/services.test.ts > GET /api/services > Plex answering without how many it holds: no figures, rather than a library of none 16ms
+✓ test/services.test.ts > GET /api/services > Seerr, Bazarr, qBittorrent and Cleanuparr: each its own figures 14ms
+✓ test/services.test.ts > GET /api/services > every service Quai Home reaches, in the tile's order 23ms
+✓ test/services.test.ts > GET /api/services > a home with Maintainerr: its row after Reclaimerr's, its version and what it is about to delete 16ms
+✓ test/services.test.ts > GET /api/services > Maintainerr not answering: its row says so 12ms
+✓ test/services.test.ts > GET /api/services > an app from before Maintainerr can't read it: its row is left out 11ms
+✓ test/services.test.ts > GET /api/services > a home on Jellyfin and Plex: both answer 13ms
+✓ test/services.test.ts > GET /api/services > Plex alone, playing nothing: it answers 14ms
+✓ test/services.test.ts > GET /api/services > Plex not answering: its row says so 12ms
+✓ test/services.test.ts > GET /api/services > an app from before Plex can't read it: its row is left out 13ms
+✓ test/services.test.ts > GET /api/services > a home with Gluetun: its row last, with what it says of its VPN 14ms
+✓ test/services.test.ts > GET /api/services > Gluetun saying its VPN runs without an address nor a forwarded port: down, no way out 11ms
+✓ test/services.test.ts > GET /api/services > Gluetun without an address but forwarding a port: up, it only missed its address 13ms
+✓ test/services.test.ts > GET /api/services > Gluetun answering its VPN's status alone (a role that allows nothing else), or not at all 13ms
+✓ test/services.test.ts > GET /api/services > Gluetun not answering: its row says so, with nothing under it 10ms
+✓ test/services.test.ts > GET /api/services > an app from before the VPN can't read Gluetun: its row is left out 13ms
+✓ test/services.test.ts > GET /api/services > a home with Bazarr: whether it answers 10ms
+✓ test/services.test.ts > GET /api/services > Bazarr not answering: its row says so 12ms
+✓ test/services.test.ts > GET /api/services > an app from before the subtitles can't read Bazarr: its row is left out 12ms
+✓ test/services.test.ts > GET /api/services > a home with Spotarr: whether it answers, and its version 12ms
+✓ test/services.test.ts > GET /api/services > Spotarr refusing its token, or not answering: its row says it doesn't answer 20ms
+✓ test/services.test.ts > GET /api/services > a home without Spotarr: nothing of it 12ms
+✓ test/services.test.ts > GET /api/services > an app from before Spotarr can't read it: its row is left out 13ms
+✓ test/services.test.ts > GET /api/services > a home on Transmission: whether it answers 10ms
+✓ test/services.test.ts > GET /api/services > Transmission refusing what it is asked (a 200 that isn't a success) doesn't answer 12ms
+✓ test/services.test.ts > GET /api/services > only the services Quai Home reaches; one that didn't answer is said so 10ms
+✓ test/services.test.ts > GET /api/services > each service with its web addresses, answering or not; one without any has no link 19ms
+✓ test/services.test.ts > GET /api/services > Quai Home offline: 503, nothing partial 15ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > an older iPhone reads the queue without the new fields or a history read 19ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > an empty queue can still have a job waiting for processing, then none once it finishes 21ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > a new queue read sees a job that moved to history since the screen opened 15ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > a job in both answers appears once, processing, with no download speed or time left 22ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > two instances can have the same job id at different stages 10ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > a failed processing read keeps the queue and names the instance 13ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > its service tile: its version and its jobs, with no seeding to count 12ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > the Transfers tile: what it takes, nothing sent, its jobs downloading or stopped 9ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > with a torrent client: their speeds added up, their torrents listed together 13ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > SABnzbd refusing its key, or not answering: named, no speeds 10ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > pauses a job and removes it with its files, by SABnzbd's own id; what it refuses is said 14ms
+✓ test/services.test.ts > a home that downloads with SABnzbd > an app from before SABnzbd can't read it: its row and its jobs are left out, its speed stays 10ms
+✓ test/services.test.ts > a home that downloads with NZBGet > its service tile: its version and its jobs, with no seeding to count 12ms
+✓ test/services.test.ts > a home that downloads with NZBGet > the Transfers tile and screen: its speed, its jobs by NZBGet's own ids 19ms
+✓ test/services.test.ts > a home that downloads with NZBGet > pauses a job and removes it with what it took, by its number 12ms
+✓ test/services.test.ts > a home that downloads with NZBGet > NZBGet refusing its login: named, no speeds; a command it didn't run is said 50ms
+✓ test/services.test.ts > GET /api/transfers > the download client's speeds, in bytes per second 11ms
+✓ test/services.test.ts > GET /api/transfers > how many torrents download, seed or are stopped (paused or in error), with the speeds 11ms
+✓ test/services.test.ts > GET /api/transfers > several download clients: their torrents counted together 11ms
+✓ test/services.test.ts > GET /api/transfers > a client with no torrent counts none 17ms
+✓ test/services.test.ts > GET /api/transfers > a client that gives its speeds but doesn't list its torrents: the speeds, and no counts 12ms
+✓ test/services.test.ts > GET /api/transfers > several download clients: their speeds added up 16ms
+✓ test/services.test.ts > GET /api/transfers > one that didn't answer is named, the other's speeds stay; none answering: no speeds 11ms
+✓ test/services.test.ts > GET /api/transfers > the only download client not answering: no speeds, and its name 14ms
+✓ test/services.test.ts > GET /api/transfers > a home without a download client: nothing to show, and no service asked 10ms
+✓ test/services.test.ts > GET /api/transfers > an app from before Transmission can't read its name: its speeds stay, its name is left out 19ms
+✓ test/services.test.ts > GET /api/transfers > followed: asked again within the 5 s, nothing more is asked; after them, the client is asked again 16ms
+✓ test/services.test.ts > GET /api/transfers > the Services tile read a minute ago doesn't hold the speeds back 12ms
+✓ test/services.test.ts > GET /api/transfers > Quai Home offline: 503 12ms
+✓ test/services.test.ts > GET /api/transfers/torrents > every torrent of the download client: what it does now, its speeds, its time left, its tracker 9ms
+✓ test/services.test.ts > GET /api/transfers/torrents > several download clients: the torrents of each, with which has it 12ms
+✓ test/services.test.ts > GET /api/transfers/torrents > one that didn't answer is named, the other's torrents stay 9ms
+✓ test/services.test.ts > GET /api/transfers/torrents > a client with no torrent: an empty list, and nothing missing 11ms
+✓ test/services.test.ts > GET /api/transfers/torrents > a home without a download client: nothing listed, and no service asked 8ms
+✓ test/services.test.ts > GET /api/transfers/torrents > an app from before Transmission can't read its name: its torrents and its name are left out 18ms
+✓ test/services.test.ts > GET /api/transfers/torrents > followed: asked again within the 5 s, nothing more is asked; after them, the client is asked again 12ms
+✓ test/services.test.ts > GET /api/transfers/torrents > Quai Home offline: 503 8ms
+✓ test/services.test.ts > POST /api/transfers/priority > reads a priority only on the queue and keeps the previous iPhone's answer unchanged 12ms
+✓ test/services.test.ts > POST /api/transfers/priority > one SABnzbd instance changes, then the next reader sees it before the queue expires 13ms
+✓ test/services.test.ts > POST /api/transfers/priority > a second reader changed the priority or the job moved to processing since the list was read 10ms
+✓ test/services.test.ts > POST /api/transfers/priority > rejects an unsupported level, absent job, wrong instance, paused job or torrent without writing 13ms
+✓ test/services.test.ts > POST /api/transfers/priority > NZBGet uses its own job number and refuses a change with a false result 9ms
+✓ test/services.test.ts > POST /api/transfers/priority > an unavailable processing list, a refused write and an offline Home cannot report success 12ms
+✓ test/services.test.ts > POST /api/transfers/torrents/:action > pause and resume: qBittorrent 5 stops and starts the torrent, by its hash 12ms
+✓ test/services.test.ts > POST /api/transfers/torrents/:action > a qBittorrent before 5 has no stop: it is asked to pause, and to resume 9ms
+✓ test/services.test.ts > POST /api/transfers/torrents/:action > after it, the torrents are read anew: the list asked next says what it does now 12ms
+✓ test/services.test.ts > POST /api/transfers/torrents/:action > remove: out of the client with its files, and in the journal by its name 9ms
+✓ test/services.test.ts > POST /api/transfers/torrents/:action > a torrent the client no longer has: 404, and nothing asked of it 11ms
+✓ test/services.test.ts > POST /api/transfers/torrents/:action > the client refusing: said in its words; not reached, or not answering: said too 19ms
+✓ test/services.test.ts > POST /api/transfers/torrents/:action > Transmission: stopped and started by its RPC; one it refuses is said in its words 19ms
+✓ test/services.test.ts > POST /api/transfers/torrents/:action > rTorrent deletes no file: its torrents say so, and Remove is refused; it stops and starts them 10ms
+✓ test/services.test.ts > POST /api/transfers/torrents/:action > Quai Home offline: 503 12ms
+Test Files  5 passed (5)
+Tests  171 passed (171)
