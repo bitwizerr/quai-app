@@ -1,30 +1,29 @@
-iPhone Duo at db0db6c • 832 passed, 49 skipped
+Before the review fixes
+✘ Test mixedDownloadsIncludeJobsWaitingAndProcessing() recorded an issue at TorrentsTests.swift:226:9: Expectation failed: names(all.shown(.downloading, kind: .mixed, by: .name)) == ["Active", "Queued", "Unpacking"]
+✘ Test mixedDownloadsIncludeJobsWaitingAndProcessing() recorded an issue at TorrentsTests.swift:227:9: Expectation failed: names(all.shown(.downloading, kind: .mixed, search: "pack", by: .name)) == ["Unpacking"]
+✘ Test run with 28 tests in 1 suite failed after 0.047 seconds with 2 issues.
 
-Before the sort fix
-✘ Test progressSortKeepsQueuedJobsFirstEvenWithoutABar() recorded an issue at TorrentsTests.swift:227:9: Expectation failed: names(all.shown(.all, by: .progress)) == ["Queued", "Unpacking", "Active", "Done"]
-✘ Test run with 27 tests in 1 suite failed after 0.024 seconds with 1 issue.
-
-After the fix
-✔ Suite ServiceTileTests passed after 0.008 seconds.
+iPhone Duo at 5c8205d • 833 passed, 49 skipped
+✔ Suite ServiceTileTests passed after 0.042 seconds.
 ✔ Suite TitleTorrentsTests passed after 0.002 seconds.
+✔ Test mixedDownloadsIncludeJobsWaitingAndProcessing() passed after 0.001 seconds.
 ✔ Test progressSortKeepsQueuedJobsFirstEvenWithoutABar() passed after 0.001 seconds.
 ✔ Test aJobKeepsItsIdentityButOnlyItsCurrentStageShowsProgress() passed after 0.001 seconds.
 ✔ Test missingProcessingJobsHideAnEmptyQueueButNotAnEmptyFilter() passed after 0.001 seconds.
 ✔ Test missingProcessingJobsAreReportedOnlyForTheirClient() passed after 0.001 seconds.
 ✔ Test aSilentClientDoesNotHideAnEmptySearchOrFilter() passed after 0.001 seconds.
 ✔ Test aSilentClientOpenedFromItsTileIsNotAnEmptyQueue() passed after 0.001 seconds.
-✔ Suite TorrentsTests passed after 0.014 seconds.
-✔ Test aHomeWithOnlyUsenetHasNothingToSeedOrSend() passed after 0.001 seconds.
-✔ Suite TransfersTests passed after 0.167 seconds.
-✔ Test run with 881 tests in 117 suites passed after 13.372 seconds.
+✔ Suite TorrentsTests passed after 0.013 seconds.
+✔ Suite TransfersTests passed after 0.166 seconds.
+✔ Test run with 882 tests in 117 suites passed after 14.096 seconds.
 ** TEST SUCCEEDED **
 
 en
-✔ Test usenetProcessing() passed after 3.589 seconds.
-✔ Test usenetTransfers() passed after 7.350 seconds.
+✔ Test usenetProcessing() passed after 3.650 seconds.
+✔ Test usenetTransfers() passed after 7.371 seconds.
 ** TEST EXECUTE SUCCEEDED **
 
 fr
-✔ Test usenetProcessing() passed after 3.624 seconds.
-✔ Test usenetTransfers() passed after 7.526 seconds.
+✔ Test usenetProcessing() passed after 3.673 seconds.
+✔ Test usenetTransfers() passed after 7.714 seconds.
 ** TEST EXECUTE SUCCEEDED **

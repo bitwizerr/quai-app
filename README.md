@@ -1,6 +1,6 @@
 # Follow Usenet jobs through processing in Transfers
 
-Commit `db0db6c` on `feat/usenet-processing` builds on Phase 1 at `acf1854`.
+Commit `5c8205d` on `feat/usenet-processing` includes upstream main at `d0f0529`.
 
 A job can finish downloading and still be unpacking or moving files. Transfers keeps these jobs visible when the download queue empties. Queued jobs get a label, and the Processing filter groups jobs that have finished downloading. A percentage appears only when the client supplies stage progress. Processing jobs are read-only.
 
@@ -8,13 +8,13 @@ SABnzbd supplies up to 100 active entries from history. If that read fails the q
 
 ## Verification
 
-- The backend was unchanged since 453bc01. The four initial failures and the final 146 focused tests are in Backend-tests.txt. These include overlap, separate instances, older clients, unavailable processing data and torrent actions. The full workspace run passed 2,505 tests including the focused tests.
-- iOS-tests.txt includes the failing sort test and the passing rerun. The default run skips screenshot scenarios. Two separate runs captured the SwiftUI Transfers view in English and French on iPhone Duo using synthetic data.
+- The NZBGet stage and SABnzbd cache regression failures and the final 147 focused tests are in Backend-tests.txt. These include overlap, separate instances, older clients, unavailable processing data and torrent actions. The full workspace run passed 2,508 tests including the focused tests.
+- iOS-tests.txt includes the failing mixed filter test and the passing rerun. The default run skips screenshot scenarios. Two separate runs captured the SwiftUI Transfers view in English and French on iPhone Duo using synthetic data.
 - processing-queue.png shows a download, an NZBGet job unpacking and a queued job. processing-only.png shows SABnzbd moving a job after the queue empties. French screenshots have the fr- prefix.
 - transfers-silent.png shows a silent qBittorrent opened from its tile. transfers-tiles.png compares the queue and torrent captions. Merged-checks.txt records the earlier upstream merge.
 - No live download client was used.
 
-## Reproduce at db0db6c
+## Reproduce at 5c8205d
 
 1. Run `pnpm check && pnpm test` at the repository root.
 2. For the focused run, use `pnpm --filter @quai/cloud exec vitest run test/integrations/sabnzbd.test.ts test/integrations/nzbget.test.ts test/integrations/downloadClients.test.ts test/services.test.ts --reporter=verbose`.
