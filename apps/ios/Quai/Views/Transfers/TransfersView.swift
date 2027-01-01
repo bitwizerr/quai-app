@@ -56,9 +56,9 @@ struct TransfersView: View {
                     .accessibilityIdentifier("torrents-focus")
             }
             SegmentedPicker(title: String(localized: "Show"), selection: $filter, options: kind.filters) {
-                kind == .jobs && $0 == .stopped ? String(localized: "Paused") : $0.title
+                $0.title(for: kind)
             }
-            ReadStates(\.torrents, failing: failure, isEmpty: shown.isEmpty && (kind == .torrents || unavailable == nil)) {
+            ReadStates(\.torrents, failing: failure, isEmpty: torrents.showsEmptyMessage(for: shown, unavailable: unavailable)) {
                 if let unavailable {
                     ScreenNote(unavailable)
                 }

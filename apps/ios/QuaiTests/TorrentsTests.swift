@@ -197,6 +197,7 @@ struct TorrentsTests {
         let torrent = ServiceState(service: .qbittorrent, answers: true)
         let jobs = TransferKind([sab, nzb, .init(service: .sonarr, answers: true)])
         #expect(jobs == .jobs)
+        #expect(jobs.filters.map { $0.title(for: jobs) } == ["All", "Downloading", "Paused"])
         #expect(jobs.filters == [.all, .downloading, .stopped])
         #expect(!jobs.sorts.contains(.ratio))
         #expect(jobs.sort(.ratio) == .activity)
@@ -247,6 +248,28 @@ struct TorrentsTests {
         #expect(all.summary(for: .torrents) == "2 torrents · ↓ \(Format.speed(1500)) · ↑ \(Format.speed(200))")
         #expect(try [torrent("A")].summary(for: .torrents) == "1 torrent · ↓ \(Format.speed(0)) · ↑ \(Format.speed(0))")
         #expect([Torrent]().summary(for: .torrents) == "0 torrents · ↓ \(Format.speed(0)) · ↑ \(Format.speed(0))")
+    }
+
+    @Test func aSilentClientDoesNotHideAnEmptySearchOrFilter() throws {
+        let read = try Torrents(torrents: [torrent("One")], unavailable: [.sabnzbd])
+        let all = read.torrents
+        let unavailable = read.unavailableLine()
+        let search = all.shown(.all, search: "Two", by: .name)
+        let filtered = all.shown(.downloading, by: .name)
+        #expect(all.showsEmptyMessage(for: search, unavailable: unavailable))
+        #expect(all.showsEmptyMessage(for: filtered, unavailable: unavailable))
+        #expect(!all.showsEmptyMessage(for: all, unavailable: unavailable))
+    }
+
+    @Test func aSilentClientOpenedFromItsTileIsNotAnEmptyQueue() throws {
+        let client = ServiceState(service: .qbittorrent, answers: false)
+        var job = try torrent("One", "downloading")
+        job.client = .sabnzbd
+        let read = Torrents(torrents: [job], unavailable: [.qbittorrent])
+        let all = read.torrents.of(client)
+        #expect(all.isEmpty)
+        #expect(!all.showsEmptyMessage(for: all, unavailable: read.unavailableLine(for: client)))
+        #expect(all.showsEmptyMessage(for: all, unavailable: nil))
     }
 
     @Test func aDownloadClientThatDidntAnswerIsSaid() throws {
