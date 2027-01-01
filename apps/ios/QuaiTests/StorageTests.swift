@@ -36,6 +36,24 @@ struct StorageTests {
         #expect(Components.Schemas.Storage(period: ._30d, disks: [], unavailable: []).fullestNow == nil)
     }
 
+    @Test func whatFillsItUsesAllMediaDisksWhileNowAndTrendUseTheFullest() throws {
+        let fullest = try disk()
+        var other = fullest
+        other.id = "d2"
+        other.freeBytes = 1.5e12
+        var library = Components.Schemas.Library(items: [], disk: .init(freeBytes: 1, totalBytes: 2), unavailable: [])
+        #expect(library.disk(for: .storageFills) == library.disk)
+        let combined = Components.Schemas.DiskSpace(freeBytes: 2.29e12, totalBytes: 3.92e12)
+        library.updateDisks(.init(period: ._7d, disks: [fullest, other], mediaDiskSpace: combined, unavailable: []))
+        #expect(library.disk(for: .storageFills) == .init(freeBytes: 2.29e12, totalBytes: 3.92e12))
+        #expect(library.disk(for: .storage) == .init(freeBytes: 7.9e11, totalBytes: 1.96e12))
+        #expect(library.disk(for: .storageTrend) == library.disk)
+        library.updateDisks(.init(period: ._7d, disks: [other], unavailable: [.sonarr]))
+        #expect(library.disk(for: .storageFills)?.totalBytes == 3.92e12)
+        library.updateDisks(.init(period: ._7d, disks: [other], unavailable: []))
+        #expect(library.disk(for: .storageFills) == .init(freeBytes: 1.5e12, totalBytes: 1.96e12))
+    }
+
     @Test func theTilesTrendIsTheFullestDisksLast7DaysAndWhatItsFreeSpaceGainedOrLost() throws {
         func week(_ readings: [(Double, Double)]) throws -> Components.Schemas.Storage {
             try .init(period: ._7d, disks: [disk(readings: readings)], unavailable: [])

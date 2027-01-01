@@ -43,25 +43,51 @@ const holdsNames: Record<DiskHolds, string> = {
 /** Below this, two readings of the same size are the same disk read a moment apart. */
 const sameDiskFreeBytes = 1e9
 
+const sameFreeSpace = (left: number, right: number) => Math.abs(left - right) < sameDiskFreeBytes
+
 type Mount = DiskSpaces[number]
+type MediaMount = { readonly mount: Mount; readonly source: LibraryService }
+
+const folderPrefix = (path: string) => path.endsWith("/") ? path : `${path}/`
 
 /** The mount a root folder lives on: the longest mount path it starts with. */
 export const mountOf = (root: string, mounts: DiskSpaces): Mount | undefined => {
-  const inside = (mount: Mount) =>
-    mount.path === "/" || root === mount.path ||
-    root.startsWith(mount.path.endsWith("/") ? mount.path : `${mount.path}/`)
+  const folder = folderPrefix(root)
+  const inside = (mount: Mount) => mount.path === "/" || folder.startsWith(folderPrefix(mount.path))
   return mounts.filter(inside).sort((left, right) => right.path.length - left.path.length)[0]
 }
 
+/** A service can read the folder's free space but omit its mount. A more specific mount
+ * from the other service can fill the gap only when its reading agrees with the folder. */
+const rootMount = (
+  root: RootFolders[number],
+  view: DiskView,
+  views: ReadonlyArray<DiskView>
+): MediaMount | undefined => {
+  const local = mountOf(root.path, view.mounts)
+  const own = local && { mount: local, source: view.service }
+  const free = root.freeSpace
+  if (free == null || free < 0) return own
+  if (local && sameFreeSpace(local.freeSpace, free)) return own
+  const other = views.find((candidate) => candidate.service !== view.service)
+  const shared = other && mountOf(root.path, other.mounts)
+  const parent = folderPrefix(local?.path ?? "/")
+  if (other && shared && folderPrefix(shared.path).length > parent.length && sameFreeSpace(shared.freeSpace, free)) {
+    return { mount: shared, source: other.service }
+  }
+  // A folder with more free space than the whole disk cannot be on that disk.
+  return local && free > local.totalSpace ? undefined : own
+}
+
 /** The mounts that hold the media: those of the root folders, else (no root folders) the largest. */
-const mediaMounts = (view: DiskView): ReadonlyArray<Mount> => {
+const mediaMounts = (view: DiskView, views: ReadonlyArray<DiskView>): ReadonlyArray<MediaMount> => {
   if (view.roots === undefined) {
     const largest = [...view.mounts].sort((left, right) => right.totalSpace - left.totalSpace)[0]
-    return largest === undefined || largest.totalSpace <= 0 ? [] : [largest]
+    return largest === undefined || largest.totalSpace <= 0 ? [] : [{ mount: largest, source: view.service }]
   }
   return view.roots.flatMap((root) => {
-    const mount = mountOf(root.path, view.mounts)
-    return mount === undefined || mount.totalSpace <= 0 ? [] : [mount]
+    const found = rootMount(root, view, views)
+    return found === undefined || found.mount.totalSpace <= 0 ? [] : [found]
   })
 }
 
@@ -80,7 +106,7 @@ interface Found extends DiskSpace {
 export const diskOf = (found: ReadonlyArray<Found>, service: LibraryService, disk: DiskSpace): Found | undefined => {
   const sized = found.filter((candidate) => candidate.totalBytes === disk.totalBytes)
   const own = sized.filter((candidate) => candidate.services.has(service))
-  const same = own.find((candidate) => Math.abs(candidate.freeBytes - disk.freeBytes) < sameDiskFreeBytes)
+  const same = own.find((candidate) => sameFreeSpace(candidate.freeBytes, disk.freeBytes))
   if (same !== undefined) return same
   const gap = (candidate: Found) => Math.abs(candidate.freeBytes - disk.freeBytes)
   return sized.filter((candidate) => !candidate.services.has(service)).sort((left, right) => gap(left) - gap(right))[0]
@@ -99,19 +125,20 @@ const slug = (path: string) => path.toLowerCase().replace(/[^a-z0-9]+/g, "-").re
 export const mediaDisks = (views: ReadonlyArray<DiskView>): ReadonlyArray<MediaDisk> => {
   const found: Array<Found> = []
   for (const view of views) {
-    for (const mount of mediaMounts(view)) {
+    for (const { mount, source } of mediaMounts(view, views)) {
       const disk = { freeBytes: mount.freeSpace, totalBytes: mount.totalSpace }
-      const known = diskOf(found, view.service, disk)
+      // The service that measured the disk can differ from the one whose files it holds.
+      const known = diskOf(found, source, disk)
       if (known === undefined) {
         found.push({
           ...disk,
           mount: mount.path,
           holds: new Set([holdsOf[view.service]]),
-          services: new Set([view.service])
+          services: new Set([source])
         })
       } else {
         known.holds.add(holdsOf[view.service])
-        known.services.add(view.service)
+        known.services.add(source)
       }
     }
   }
@@ -129,6 +156,18 @@ export const mediaDisks = (views: ReadonlyArray<DiskView>): ReadonlyArray<MediaD
       totalBytes: disk.totalBytes
     }
   }).sort((left, right) => freeShare(left) - freeShare(right))
+}
+
+/** What Fills It spans the library. Never sum a partial reading or count a shared disk twice. */
+export const combinedSpace = (
+  media: { disks: ReadonlyArray<MediaDisk>; unavailable: ReadonlyArray<LibraryService> }
+) => {
+  if (media.unavailable.length > 0 || media.disks.length < 2) return {}
+  const mediaDiskSpace = {
+    freeBytes: media.disks.reduce((sum, disk) => sum + disk.freeBytes, 0),
+    totalBytes: media.disks.reduce((sum, disk) => sum + disk.totalBytes, 0)
+  }
+  return { mediaDiskSpace }
 }
 
 /**

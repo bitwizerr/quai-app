@@ -237,6 +237,27 @@ describe("library adapters", () => {
 })
 
 describe("GET /api/library", () => {
+  it.effect("what fills the library uses both media disks, while the fullest disk still stands alone", () =>
+    Effect.gen(function*() {
+      const { api } = yield* phoneOn({
+        answer: recordedHome({
+          ...routes,
+          "radarr GET /api/v3/diskspace": {
+            json: [
+              { path: "/movies", totalSpace: 8e12, freeSpace: 2e12 },
+              { path: "/more", totalSpace: 8e12, freeSpace: 4e11 }
+            ]
+          },
+          "radarr GET /api/v3/rootfolder": { json: [{ path: "/movies" }, { path: "/more" }] },
+          "sonarr GET /api/v3/diskspace": { json: [{ path: "/shows", totalSpace: 8e12, freeSpace: 4e11 }] },
+          "sonarr GET /api/v3/rootfolder": { json: [{ path: "/shows" }] }
+        })
+      })
+      const library = yield* listed(api)
+      expect(library.disk).toEqual({ freeBytes: 4e11, totalBytes: 8e12 })
+      expect(library.mediaDiskSpace).toEqual({ freeBytes: 2.4e12, totalBytes: 16e12 })
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("lists movies and series newest first, with the fullest media disk, and what downloads now", () =>
     Effect.gen(function*() {
       const { home, api } = yield* phoneOn({ answer: recorded })
@@ -253,6 +274,7 @@ describe("GET /api/library", () => {
         ["movie:12", "available"]
       ])
       expect(library.disk).toEqual({ freeBytes: 759102349312, totalBytes: 1800360124416 })
+      expect(library.mediaDiskSpace).toBeUndefined()
       expect(library.unavailable).toEqual([])
       expect(home.calls.map((call) => `${call.service} ${call.method} ${call.path}`).sort()).toEqual([
         "radarr GET /api/v3/diskspace",

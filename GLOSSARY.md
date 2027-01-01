@@ -853,9 +853,11 @@ or one Sonarr won't download on its own (not monitored).
 can be told from a grab. Shown in the app's **Storage** screen, opened from the Home's storage tile.
 _Avoid_: disk history (history is the *arr's)
 
-**Media disk**. A disk that holds a Radarr or Sonarr root folder. Radarr and Sonarr list every
-mount they see, the same disk several times: two mounts of the same size and free space are one
-disk. The disk low alert and the disk readings are per media disk.
+**Media disk**. A disk that holds a Radarr or Sonarr root folder. Two mounts of the same size and
+free space are one disk. When a service misses a folder's mount, the other service's more
+specific mount can identify its disk if the path and free space agree. What Fills It uses the
+combined space of the media disks (`mediaDiskSpace`). The disk low alert and the disk readings
+are per media disk.
 
 **Disk mark**. Something that happened, placed on the disk readings so a rise or a drop can be read:
 a *gone* (what Upcoming showed as going, done, a title *Free up space* removed, or one someone
