@@ -1,0 +1,38 @@
+Quai • 69e39aad45271869d7ccf1d4bffd3b7f79d36fef
+
+Node 26.15.1 • pnpm 12.31.0
+pnpm check && pnpm test passed, 2,517 tests.
+pnpm gen:openapi left the committed contract unchanged.
+
+$ pnpm -r check && pnpm lint
+deploy/cloudflare-cloud check: Done
+apps/site check: Done
+packages/api check: Done
+deploy/cloudflare-demo check: Done
+apps/console check: Done
+packages/domain check: Done
+apps/home check: Done
+apps/cloud check: Done
+$ eslint .
+$ pnpm -r test
+deploy/cloudflare-cloud test:  Test Files  1 passed (1)
+deploy/cloudflare-cloud test:       Tests  6 passed (6)
+deploy/cloudflare-cloud test: Done
+apps/site test:  Test Files  1 passed (1)
+apps/site test:       Tests  22 passed (22)
+apps/site test: Done
+packages/api test:  Test Files  10 passed (10)
+packages/api test:       Tests  62 passed (62)
+packages/api test: Done
+deploy/cloudflare-demo test:  Test Files  2 passed (2)
+deploy/cloudflare-demo test:       Tests  9 passed (9)
+deploy/cloudflare-demo test: Done
+apps/console test:  Test Files  10 passed (10)
+apps/console test:       Tests  80 passed (80)
+apps/console test: Done
+apps/home test:  Test Files  17 passed (17)
+apps/home test:       Tests  245 passed (245)
+apps/home test: Done
+apps/cloud test:  Test Files  116 passed (116)
+apps/cloud test:       Tests  2093 passed (2093)
+apps/cloud test: Done

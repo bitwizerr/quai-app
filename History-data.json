@@ -1,0 +1,35 @@
+{
+  "source": "Synthetic iPhone screenshots • elapsed time in seconds at setup",
+  "SABnzbd": [
+    {
+      "id": "1",
+      "name": "Northern Lights",
+      "sizeBytes": 4200000000,
+      "secondsAgo": 720,
+      "result": "completed"
+    },
+    {
+      "id": "2",
+      "name": "Open Skies",
+      "sizeBytes": 800000000,
+      "secondsAgo": 7200,
+      "result": "completed"
+    }
+  ],
+  "NZBGet": [
+    {
+      "id": "1",
+      "name": "Silver Valley",
+      "sizeBytes": 7800000000,
+      "secondsAgo": 3600,
+      "failure": "repair"
+    }
+  ],
+  "screens": {
+    "job-history": "Both clients",
+    "history-client": "SABnzbd only",
+    "history-silent": "SABnzbd has no answer",
+    "history-unavailable": "Both clients have no answer",
+    "history-empty": "SABnzbd answers with an empty list"
+  }
+}
