@@ -1,12 +1,14 @@
-import { type JobStage, say } from "@quai/api"
+import { type JobStage, PastJob, say } from "@quai/api"
 import { Schema } from "effect"
 import type { CallRequest } from "../home/HomeLink.ts"
 import { movingAnswerKeptMs, type Read } from "../home/HomeReads.ts"
 import {
   type DownloadClient,
   finishedJob,
+  jobHistoryLimit,
   listedJob,
   ListedTorrent,
+  pastJob,
   progressOfSizes,
   TorrentProgress,
   Transfer,
@@ -136,19 +138,43 @@ const processingStages: Readonly<Record<string, JobStage>> = {
   Running: "runningScript"
 }
 
-const Processing = Schema.Struct({
+const HistorySlots = Schema.Struct({
   history: Schema.Struct({
     slots: Schema.Array(Schema.Struct({
       nzo_id: Schema.String,
       status: Schema.String,
-      name: Schema.optional(Schema.String),
-      bytes: Schema.optional(Schema.Number)
+      name: Schema.optional(Schema.NullOr(Schema.String)),
+      bytes: Schema.optional(Schema.NullOr(Schema.Number)),
+      completed: Schema.optional(Schema.NullOr(Schema.Number)),
+      fail_message: Schema.optional(Schema.NullOr(Schema.String))
     }))
   })
 })
 
+// Messages can contain file paths and URLs. Keep only the cause.
+const failureOf = (message: string): NonNullable<PastJob["failure"]> => {
+  if (/disk full|no space|not enough space/i.test(message)) return "space"
+  if (/repair|par2|verification/i.test(message)) return "repair"
+  if (/unpack|extract|unrar/i.test(message)) return "unpack"
+  if (/script/i.test(message)) return "script"
+  if (/download|missing articles|cannot be completed/i.test(message)) return "download"
+  return "unknown"
+}
+
+const PastJobs = readAs(HistorySlots, Schema.Array(PastJob), ({ history }) =>
+  history.slots.flatMap((slot) => {
+    if (slot.status !== "Completed" && slot.status !== "Failed") return []
+    return pastJob({
+      id: slot.nzo_id,
+      name: slot.name,
+      sizeBytes: slot.bytes,
+      finishedAt: slot.completed,
+      failure: slot.status === "Failed" ? failureOf(slot.fail_message ?? "") : undefined
+    })
+  }))
+
 const ProcessingOfHistory = readAs(
-  Processing,
+  HistorySlots,
   Schema.Array(ListedTorrent),
   ({ history }) =>
     history.slots.flatMap((slot) => {
@@ -217,6 +243,12 @@ export const sabnzbdClient = {
   transferRead: read(TransferOfQueue),
   versionRead: read(VersionOfQueue),
   torrentsRead: read(ListedOfQueue),
+  historyRead: {
+    service,
+    path: api(`mode=history&status=Completed,Failed&limit=${jobHistoryLimit}`),
+    schema: PastJobs,
+    keptMs: 0
+  },
   processingRead: {
     service,
     path: api(`mode=history&status=${Object.keys(processingStages).join(",")}&limit=100`),
