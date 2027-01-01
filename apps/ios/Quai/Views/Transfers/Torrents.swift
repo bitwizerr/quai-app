@@ -174,7 +174,7 @@ enum TorrentSort: String, CaseIterable, Identifiable {
         case .name: []
         case .size: [-torrent.sizeBytes]
         case .ratio: [-torrent.ratio]
-        case .progress: [torrent.displayProgress ?? 1]
+        case .progress: [torrent.isProcessing ? (torrent.stageProgress ?? 1) : torrent.progress]
         }
     }
 }

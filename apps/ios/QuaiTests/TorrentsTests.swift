@@ -215,6 +215,18 @@ struct TorrentsTests {
         }
     }
 
+    @Test func progressSortKeepsQueuedJobsFirstEvenWithoutABar() throws {
+        var queued = try torrent("Queued", "downloading", progress: 0)
+        queued.client = .sabnzbd
+        queued.jobStage = .queued
+        var unpacking = try torrent("Unpacking", "downloading")
+        unpacking.client = .nzbget
+        unpacking.jobStage = .unpacking
+        unpacking.stageProgress = 0.25
+        let all = try [torrent("Done"), torrent("Active", "downloading", progress: 0.5), unpacking, queued]
+        #expect(names(all.shown(.all, by: .progress)) == ["Queued", "Unpacking", "Active", "Done"])
+    }
+
     @Test func aJobKeepsItsIdentityButOnlyItsCurrentStageShowsProgress() throws {
         var job = try torrent("One", "downloading", progress: 0)
         job.client = .nzbget
