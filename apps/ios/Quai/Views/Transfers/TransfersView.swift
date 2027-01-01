@@ -40,7 +40,7 @@ struct TransfersView: View {
     var body: some View {
         let kind = transferKind
         let torrents = (read?.torrents ?? []).of(client)
-        let shown = torrents.shown(filter, focus: focus, search: search, by: kind.sort(sort))
+        let shown = torrents.shown(filter, kind: kind, focus: focus, search: search, by: kind.sort(sort))
         let unavailable = read?.unavailableLine(for: client)
         let processingNote = read?.processingNote(for: client)
         let failure = kind == .torrents ? String(localized: "Can't read the torrents") : String(localized: "Can't read the transfers")

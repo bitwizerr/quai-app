@@ -215,6 +215,20 @@ struct TorrentsTests {
         }
     }
 
+    @Test func mixedDownloadsIncludeJobsWaitingAndProcessing() throws {
+        var queued = try torrent("Queued", "downloading", progress: 0)
+        queued.client = .sabnzbd
+        queued.jobStage = .queued
+        var processing = try torrent("Unpacking", "downloading", progress: 0.999)
+        processing.client = .nzbget
+        processing.jobStage = .unpacking
+        let all = try [queued, processing, torrent("Active", "downloading"), torrent("Seed"), torrent("Paused", "paused")]
+        #expect(names(all.shown(.downloading, kind: .mixed, by: .name)) == ["Active", "Queued", "Unpacking"])
+        #expect(names(all.shown(.downloading, kind: .mixed, search: "pack", by: .name)) == ["Unpacking"])
+        #expect([queued, processing].shown(.downloading, kind: .jobs, by: .name).isEmpty)
+        #expect(names([queued, processing].shown(.processing, kind: .jobs, by: .name)) == ["Unpacking"])
+    }
+
     @Test func progressSortKeepsQueuedJobsFirstEvenWithoutABar() throws {
         var queued = try torrent("Queued", "downloading", progress: 0)
         queued.client = .sabnzbd

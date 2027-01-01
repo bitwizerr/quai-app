@@ -424,7 +424,7 @@ A **job stage** says what a Usenet client does now. *Queued* waits to download. 
 starts once the client has the files, including the wait to process them, and ends when it
 finishes or fails. A processing job has no actions. Its percentage, when known, is the current
 stage's alone. SABnzbd lists these jobs in history, NZBGet in the queue. Jobs and torrents together
-are counted as transfers. With
+are counted as transfers. In that mixed list, *Downloading* includes queued and processing jobs. With
 a Quai Home before 3.46.0, the tile and those rows open nothing.
 _Avoid_: downloads (a **Download** is a title's), speeds (for the tile), traffic
 

@@ -202,6 +202,10 @@ describe("NZBGet in Transfers", () => {
       "REPAIRING",
       "MOVING",
       "EXECUTING_SCRIPT",
+      "POST_UNPACK_RENAMING",
+      "POST_DOWNLOAD_RENAMING",
+      "QS_QUEUED",
+      "QS_EXECUTING",
       "PP_FINISHED"
     ]
       .map((Status, index) => ({ ...group, Status, PostStageProgress: [123, 200, 250, -1, 1001, "unknown"][index] }))
@@ -212,6 +216,10 @@ describe("NZBGet in Transfers", () => {
       ["verifying", 0.25],
       ["repairing", undefined],
       ["moving", undefined],
+      ["runningScript", undefined],
+      ["processing", undefined],
+      ["processing", undefined],
+      ["waiting", undefined],
       ["runningScript", undefined]
     ])
   })

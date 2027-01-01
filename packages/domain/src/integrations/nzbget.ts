@@ -102,6 +102,10 @@ const stages: Readonly<Record<string, JobStage>> = {
   VERIFYING_REPAIRED: "verifying",
   REPAIRING: "repairing",
   RENAMING: "processing",
+  POST_UNPACK_RENAMING: "processing",
+  POST_DOWNLOAD_RENAMING: "processing",
+  QS_QUEUED: "waiting",
+  QS_EXECUTING: "runningScript",
   UNPACKING: "unpacking",
   MOVING: "moving",
   EXECUTING_SCRIPT: "runningScript"

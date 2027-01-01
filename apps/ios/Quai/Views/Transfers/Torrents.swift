@@ -110,10 +110,10 @@ enum TorrentFilter: String, CaseIterable, Identifiable {
     }
 
     /// Stopped: paused, or unable to go on.
-    func keeps(_ torrent: Torrent) -> Bool {
+    func keeps(_ torrent: Torrent, kind: TransferKind = .jobs) -> Bool {
         switch self {
         case .all: true
-        case .downloading: torrent.state == .downloading && torrent.jobStage == nil
+        case .downloading: torrent.state == .downloading && (kind == .mixed || torrent.jobStage == nil)
         case .processing: torrent.isProcessing
         case .seeding: torrent.state == .seeding
         case .stopped: torrent.state == .paused || torrent.state == .error
@@ -305,8 +305,8 @@ extension [Torrent] {
 
     /// The ones a filter keeps and the search finds, of a title's alone when one is in focus, in the order
     /// chosen. Ties go by name, then by hash: the list never shuffles between two reads.
-    func shown(_ filter: TorrentFilter, focus: TorrentFocus? = nil, search: String = "", by sort: TorrentSort) -> [Torrent] {
-        self.filter { filter.keeps($0) && (focus?.hashes.contains($0.hash) ?? true) && $0.matches(search) }
+    func shown(_ filter: TorrentFilter, kind: TransferKind = .jobs, focus: TorrentFocus? = nil, search: String = "", by sort: TorrentSort) -> [Torrent] {
+        self.filter { filter.keeps($0, kind: kind) && (focus?.hashes.contains($0.hash) ?? true) && $0.matches(search) }
             .map { (keys: sort.keys($0), torrent: $0) }
             .sorted { one, other in
                 if one.keys != other.keys { return one.keys.lexicographicallyPrecedes(other.keys) }

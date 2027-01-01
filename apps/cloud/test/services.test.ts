@@ -754,6 +754,34 @@ describe("a home that downloads with SABnzbd", () => {
       expect((yield* transfers.torrents()).torrents).toEqual([])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a new queue read sees a job that moved to history since the screen opened", () =>
+    Effect.gen(function*() {
+      let moved = false
+      const { transfers } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => {
+            if (path.includes("mode=history")) {
+              return { json: moved ? fixture("sabnzbd/history-unpacking.json") : { history: { slots: [] } } }
+            }
+            return {
+              json: moved ? { queue: { version: "4.5.5", kbpersec: "0", slots: [] } } : fixture("sabnzbd/queue.json")
+            }
+          }
+        })
+      })
+      // Home reads the queue before Transfers first asks for history.
+      yield* transfers.transfers()
+      yield* TestClock.adjust(1000)
+      expect((yield* transfers.torrents()).torrents.some((job) => job.hash === "sabnzbd_nzo_qxuqmlqz")).toBe(true)
+      moved = true
+      yield* TestClock.adjust(movingAnswerKeptMs - 1000)
+      expect((yield* transfers.torrents()).torrents).toMatchObject([{
+        hash: "sabnzbd_nzo_qxuqmlqz",
+        jobStage: "waiting"
+      }])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a job in both answers appears once, processing, with no download speed or time left", () =>
     Effect.gen(function*() {
       const { home, transfers } = yield* phoneOn({

@@ -221,7 +221,8 @@ export const sabnzbdClient = {
     service,
     path: api(`mode=history&status=${Object.keys(processingStages).join(",")}&limit=100`),
     schema: ProcessingOfHistory,
-    keptMs: movingAnswerKeptMs
+    // Home can read the queue before Transfers opens. Its next answer must not meet older history.
+    keptMs: 0
   },
   notConnectable: {},
   pausing: {
