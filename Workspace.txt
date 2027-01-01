@@ -6,8 +6,8 @@ apps/console check: Done
 packages/domain check: Done
 apps/home check: Done
 apps/cloud check: Done
-deploy/cloudflare-cloud test:       Tests  6 passed (6)
 apps/site test:       Tests  22 passed (22)
+deploy/cloudflare-cloud test:       Tests  6 passed (6)
 packages/api test:       Tests  62 passed (62)
 deploy/cloudflare-demo test:       Tests  9 passed (9)
 apps/console test:       Tests  80 passed (80)
