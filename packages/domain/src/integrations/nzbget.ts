@@ -187,7 +187,9 @@ const PastJobs = readAs(
         finishedAt: job.HistoryTime,
         failure: failed ? failureOf(job.Status) : undefined
       })
-    }).sort((first, second) => (second.finishedAt ?? 0) - (first.finishedAt ?? 0)).slice(0, jobHistoryLimit)
+    }).sort((first, second) =>
+      (second.finishedAt ?? 0) - (first.finishedAt ?? 0) || Number(first.id) - Number(second.id)
+    ).slice(0, jobHistoryLimit)
 )
 
 const Status = answer(Schema.Struct({

@@ -171,6 +171,20 @@ describe("NZBGet's downloads", () => {
 })
 
 describe("NZBGet in Transfers", () => {
+  it("the same 250 jobs stay in History when NZBGet changes the order of tied timestamps", () => {
+    const jobs = Array.from({ length: 251 }, (_, NZBID) => ({
+      NZBID,
+      NZBName: "Job",
+      Status: "SUCCESS/ALL",
+      HistoryTime: 100
+    }))
+    const ids = (result: typeof jobs) =>
+      Option.getOrThrow(readBody(nzbgetClient.historyRead, JSON.stringify({ result }))).map(({ id }) => id)
+    const first = ids(jobs)
+    expect(first).toHaveLength(250)
+    expect(ids(jobs.reverse())).toEqual(first)
+  })
+
   it("history names failed moves and scans, omitting warnings, deleted jobs and private URLs", () => {
     const result = [
       { NZBID: 1, NZBName: "One", Status: "FAILURE/MOVE" },

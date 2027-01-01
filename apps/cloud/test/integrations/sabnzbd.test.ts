@@ -154,8 +154,30 @@ describe("SABnzbd in Transfers and its service tile", () => {
     ])
   })
 
+  it("invalid history details cannot hide a processing job or the other finished jobs", () => {
+    const slots = [
+      { nzo_id: "1", name: "One", status: "Moving", completed: "" },
+      { nzo_id: "2", name: "Two", status: "Failed", completed: "", fail_message: false },
+      { nzo_id: "3", name: "Three", status: "Completed", completed: 100 }
+    ]
+    const answer = JSON.stringify({ history: { slots } })
+    expect(Option.getOrThrow(readBody(sabnzbdClient.processingRead, answer))).toMatchObject([
+      { hash: "1", jobStage: "moving" }
+    ])
+    expect(Option.getOrThrow(readBody(sabnzbdClient.historyRead, answer))).toEqual([
+      { id: "2", name: "Two", failure: "unknown" },
+      { id: "3", name: "Three", finishedAt: 100 }
+    ])
+  })
+
   it("History gives a cause only when the failure says what went wrong", () => {
-    const messages = ["Repair failed", "Unpacking failed", "Script failed", "No space left on disk", "Other"]
+    const messages = [
+      "Repair failed",
+      "Unpacking failed",
+      "Script failed",
+      "No space left on disk",
+      "Subscription expired"
+    ]
     const slots = messages.map((fail_message, index) => ({
       nzo_id: String(index),
       name: "Job",

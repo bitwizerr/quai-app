@@ -145,18 +145,20 @@ const HistorySlots = Schema.Struct({
       status: Schema.String,
       name: Schema.optional(Schema.NullOr(Schema.String)),
       bytes: Schema.optional(Schema.NullOr(Schema.Number)),
-      completed: Schema.optional(Schema.NullOr(Schema.Number)),
-      fail_message: Schema.optional(Schema.NullOr(Schema.String))
+      // Only finished jobs use these details. An unexpected value must not hide a processing job.
+      completed: Schema.optional(Schema.Unknown),
+      fail_message: Schema.optional(Schema.Unknown)
     }))
   })
 })
 
 // Messages can contain file paths and URLs. Keep only the cause.
-const failureOf = (message: string): NonNullable<PastJob["failure"]> => {
+const failureOf = (message: unknown): NonNullable<PastJob["failure"]> => {
+  if (typeof message !== "string") return "unknown"
   if (/disk full|no space|not enough space/i.test(message)) return "space"
   if (/repair|par2|verification/i.test(message)) return "repair"
   if (/unpack|extract|unrar/i.test(message)) return "unpack"
-  if (/script/i.test(message)) return "script"
+  if (/\bscript\b/i.test(message)) return "script"
   if (/download|missing articles|cannot be completed/i.test(message)) return "download"
   return "unknown"
 }
@@ -168,8 +170,8 @@ const PastJobs = readAs(HistorySlots, Schema.Array(PastJob), ({ history }) =>
       id: slot.nzo_id,
       name: slot.name,
       sizeBytes: slot.bytes,
-      finishedAt: slot.completed,
-      failure: slot.status === "Failed" ? failureOf(slot.fail_message ?? "") : undefined
+      finishedAt: typeof slot.completed === "number" ? slot.completed : undefined,
+      failure: slot.status === "Failed" ? failureOf(slot.fail_message) : undefined
     })
   }))
 
