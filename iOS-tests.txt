@@ -1,47 +1,23 @@
-iPhone Duo simulator • 827 passed, 49 skipped in the default run
-✔ Test aDownloadClientsFigureCountsJobsOnUsenetAndTorrentsElsewhere() passed after 0.001 seconds.
-✔ Suite ServiceTileTests passed after 0.007 seconds.
+iPhone Duo simulator at 453bc01 • 831 passed, 49 skipped
+✔ Suite ServiceTileTests passed after 0.005 seconds.
 ✔ Suite TitleTorrentsTests passed after 0.001 seconds.
+✔ Test aJobKeepsItsIdentityButOnlyItsCurrentStageShowsProgress() passed after 0.001 seconds.
+✔ Test missingProcessingJobsHideAnEmptyQueueButNotAnEmptyFilter() passed after 0.001 seconds.
 ✔ Test missingProcessingJobsAreReportedOnlyForTheirClient() passed after 0.001 seconds.
-✔ Suite TorrentsTests passed after 0.017 seconds.
-✔ Test aServiceTileOnlyNarrowsTransfersWhenThereAreSeveralClientsIncludingUsenet() passed after 0.001 seconds.
+✔ Test aSilentClientDoesNotHideAnEmptySearchOrFilter() passed after 0.001 seconds.
+✔ Test aSilentClientOpenedFromItsTileIsNotAnEmptyQueue() passed after 0.001 seconds.
+✔ Suite TorrentsTests passed after 0.013 seconds.
 ✔ Test aHomeWithOnlyUsenetHasNothingToSeedOrSend() passed after 0.001 seconds.
-✔ Suite TransfersTests passed after 0.164 seconds.
-✔ Test run with 876 tests in 117 suites passed after 13.993 seconds.
+✔ Suite TransfersTests passed after 0.166 seconds.
+✔ Test run with 880 tests in 117 suites passed after 13.299 seconds.
 ** TEST SUCCEEDED **
 
-English screenshot run
-✔ Test usenetProcessing() passed after 3.707 seconds.
+en
+✔ Test usenetProcessing() passed after 3.702 seconds.
+✔ Test usenetTransfers() passed after 7.671 seconds.
 ** TEST EXECUTE SUCCEEDED **
 
-French screenshot run
-✔ Test usenetProcessing() passed after 3.612 seconds.
+fr
+✔ Test usenetProcessing() passed after 3.720 seconds.
+✔ Test usenetTransfers() passed after 7.551 seconds.
 ** TEST EXECUTE SUCCEEDED **
-✔ Test aSeriesIsFoundByItsTvdbIdWhateverTheTorrent() passed after 0.001 seconds.
-✔ Test freeUpSpaceIsOnlyPromisedWhenTheTorrentsAloneKeepTheFiles() passed after 0.004 seconds.
-✔ Test aHardlinkedMovieGivesNothingBackWhileItsTorrentsSeed() passed after 0.001 seconds.
-✔ Test noTorrentFoundIsSaid() passed after 0.001 seconds.
-✔ Test noChoiceWithoutTorrentsOrWhenTheirClientDeletesNoFile() passed after 0.001 seconds.
-✔ Test aTitleSaysHowManyTorrentsHoldItWhereEachSeedsAndWhyWhenNotSimplyGone() passed after 0.003 seconds.
-✔ Test aTitleShowsItsShortestSeedTimeAndEachTorrentItsOwn() passed after 0.001 seconds.
-✔ Test theConfirmationNamesEveryTorrentThatGoes() passed after 0.001 seconds.
-✔ Test aDownloadClientsOpensTransfersAndAnyOthersServices() passed after 0.001 seconds.
-✔ Test aDownloadClientsFigureCountsJobsOnUsenetAndTorrentsElsewhere() passed after 0.001 seconds.
-✔ Test eachTorrentOfASeriesSaysItsSeasons() passed after 0.001 seconds.
-✔ Test theSearchFindsATorrentByItsNameOrItsTrackerAnyCaseOrAccent() passed after 0.001 seconds.
-✔ Test withNoneFoundTransfersSaysWhatWasSearched() passed after 0.003 seconds.
-✔ Test aTitleInFocusShowsItsTorrentsAloneWhateverTheFilterKeeps() passed after 0.001 seconds.
-✔ Test aTitlesTorrentsAreItsFocusByTheirHashesInSmallLetters() passed after 0.001 seconds.
-✔ Test aRowSaysWhatItsTorrentDoesNow() passed after 0.007 seconds.
-✔ Test aTorrentIsPausedWhileItGoesResumedOnceStoppedAndRemovedWhereItsClientCan() passed after 0.001 seconds.
-✔ Test transfersGoByTheConfiguredClientsEvenWithAnEmptyQueue() passed after 0.001 seconds.
-✔ Test aJobKeepsItsIdentityButOnlyItsCurrentStageShowsProgress() passed after 0.001 seconds.
-✔ Test missingProcessingJobsAreReportedOnlyForTheirClient() passed after 0.001 seconds.
-✔ Test beforeServicesAnswerTransfersGoesByTheClientsItCanSee() passed after 0.001 seconds.
-✔ Test theTileOpensTransfersOnlyWithAQuaiHomeThatListsTheTorrents() passed after 0.001 seconds.
-✔ Test theCountsSayHowManyTorrentsDownloadSeedOrAreStopped() passed after 0.001 seconds.
-✔ Test aServiceTileOnlyNarrowsTransfersWhenThereAreSeveralClientsIncludingUsenet() passed after 0.001 seconds.
-✔ Test aHomeWithOnlyUsenetHasNothingToSeedOrSend() passed after 0.001 seconds.
-✔ Test aQuaiHomeThatDoesntCountTheTorrentsLeavesThemOut() passed after 0.001 seconds.
-✔ Test seedingOnlyTheUploadIsWhatIsRead() passed after 0.001 seconds.
-✔ Test aHomeOnlySeedingHasNothingTaken() passed after 0.001 seconds.
