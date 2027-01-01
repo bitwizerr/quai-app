@@ -3528,6 +3528,22 @@
         }
       }
     },
+    "All.jobs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes"
+          }
+        }
+      }
+    },
     "All.period" : {
       "localizations" : {
         "en" : {
@@ -3683,7 +3699,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de supprimer la tâche"
+            "value" : "Impossible de retirer la tâche"
           }
         }
       }
@@ -5584,22 +5600,6 @@
         }
       }
     },
-    "Downloading.transfers" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Downloading"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réception"
-          }
-        }
-      }
-    },
     "Downloads" : {
       "localizations" : {
         "fr" : {
@@ -7187,7 +7187,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "tâche"
+            "value" : "tâche en file"
           }
         }
       }
@@ -7197,7 +7197,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "tâches"
+            "value" : "tâches en file"
           }
         }
       }

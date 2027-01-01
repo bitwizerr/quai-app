@@ -858,7 +858,10 @@ struct AppScreenshots {
         let home = try Self.show(tiles, connection)
         try await Self.settle()
         Self.screenshot(home, "transfers-tiles")
-        for (name, client) in [("usenet", services.focusedClient(sab)), ("torrent", services.focusedClient(seed)), ("mixed", nil), ("empty", nil)] {
+        for (name, client) in [("usenet", services.focusedClient(sab)), ("torrent", services.focusedClient(seed)), ("mixed", nil), ("silent", services.focusedClient(seed)), ("empty", nil)] {
+            if name == "silent" {
+                connection.torrents = .init(torrents: connection.torrents?.torrents.of(sab) ?? [], unavailable: [.qbittorrent])
+            }
             if name == "empty" {
                 connection.services = .init(items: [sab])
                 connection.torrents = .init(torrents: [], unavailable: [])

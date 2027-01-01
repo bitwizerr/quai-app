@@ -8,6 +8,10 @@ extension Components.Schemas.Service {
     var isUsenet: Bool { self == .sabnzbd || self == .nzbget }
 }
 
+private func isUsenet(_ client: String) -> Bool {
+    Components.Schemas.Service(rawValue: client)?.isUsenet == true
+}
+
 /// What Transfers lists, even when the clients have nothing in their queues.
 enum TransferKind {
     case torrents, jobs, mixed
@@ -17,7 +21,7 @@ enum TransferKind {
         // Before Services answers, the list also names clients that didn't answer.
         if usenet.isEmpty, let read {
             usenet.formUnion(read.torrents.map(\.isJob))
-            usenet.formUnion(read.unavailable.compactMap { Components.Schemas.Service(rawValue: $0.rawValue)?.isUsenet })
+            usenet.formUnion(read.unavailable.map { isUsenet($0.rawValue) })
         }
         if usenet == [true] { self = .jobs }
         else if usenet == [false] { self = .torrents }
@@ -93,13 +97,15 @@ enum TorrentFilter: String, CaseIterable, Identifiable {
     case all, downloading, seeding, processing, stopped
     var id: Self { self }
 
-    var title: String {
-        switch self {
-        case .all: String(localized: "All.torrents", defaultValue: "All")
-        case .downloading: String(localized: "Downloading.transfers", defaultValue: "Downloading")
-        case .seeding: String(localized: "Seeding")
-        case .processing: String(localized: "Processing")
-        case .stopped: String(localized: "Stopped.torrents", defaultValue: "Stopped")
+    func title(for kind: TransferKind) -> String {
+        switch (self, kind) {
+        case (.all, .jobs): String(localized: "All.jobs", defaultValue: "All")
+        case (.all, _): String(localized: "All.torrents", defaultValue: "All")
+        case (.downloading, _): String(localized: "Downloading")
+        case (.seeding, _): String(localized: "Seeding")
+        case (.processing, _): String(localized: "Processing")
+        case (.stopped, .jobs): String(localized: "Paused")
+        case (.stopped, _): String(localized: "Stopped.torrents", defaultValue: "Stopped")
         }
     }
 
@@ -199,7 +205,7 @@ extension Torrent: Identifiable {
     /// A hash may be in two download clients, or in two instances (GLOSSARY) of one.
     var id: String { "\(clientId):\(hash)" }
 
-    var isJob: Bool { Components.Schemas.Service(rawValue: client.rawValue)?.isUsenet == true }
+    var isJob: Bool { isUsenet(client.rawValue) }
 
     fileprivate var clientId: String { instance?.id ?? client.rawValue }
     /// The download client that has it, as Quai Home names it. Its service's name is temporary (docs/temporary-code.md):
@@ -287,6 +293,10 @@ extension Torrent: Identifiable {
 }
 
 extension [Torrent] {
+    func showsEmptyMessage(for shown: [Torrent], unavailable: String?) -> Bool {
+        shown.isEmpty && (!isEmpty || unavailable == nil)
+    }
+
     /// A service tile opens one instance, even when another has the same job id.
     func of(_ client: ServiceState?) -> [Torrent] {
         guard let client else { return self }
@@ -338,7 +348,7 @@ extension Torrents {
             return clients.contains(client.name) ? String(localized: "\(client.name) didn't answer.") : nil
         }
         let names = clients.joined(separator: ", ")
-        if unavailable.contains(where: { Components.Schemas.Service(rawValue: $0.rawValue)?.isUsenet == true }) {
+        if unavailable.contains(where: { isUsenet($0.rawValue) }) {
             return String(localized: "\(names) didn't answer.")
         }
         if clients.count == 1 { return String(localized: "\(names) didn't answer: the torrents it has aren't shown.") }
