@@ -8,7 +8,7 @@ extension Connection {
     func loadStorage(_ period: StoragePeriod) async {
         await read(\.storage) {
             let storage = try await $0.getStorage(query: .init(period: period.api, marks: .withFreeUpSpace)).ok.body.json
-            if let fullest = storage.fullestNow { library?.disk = fullest }
+            library?.updateDisks(storage)
             return storage
         }
     }
@@ -17,7 +17,7 @@ extension Connection {
     func loadStorageWeek() async {
         await read(\.storageWeek) {
             let storage = try await $0.getStorage(query: .init(period: StoragePeriod.week.api, marks: .withFreeUpSpace)).ok.body.json
-            if let fullest = storage.fullestNow { library?.disk = fullest }
+            library?.updateDisks(storage)
             return storage
         }
     }

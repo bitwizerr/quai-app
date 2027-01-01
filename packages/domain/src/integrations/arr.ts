@@ -600,7 +600,10 @@ export const DiskSpaces = Schema.Array(Schema.Struct({
 export type DiskSpaces = typeof DiskSpaces.Type
 
 /** `GET /api/v3/rootfolder`: where the service keeps its titles. */
-export const RootFolders = Schema.Array(Schema.Struct({ path: Schema.String }))
+export const RootFolders = Schema.Array(Schema.Struct({
+  path: Schema.String,
+  freeSpace: Schema.optional(Schema.NullOr(Schema.Number))
+}))
 export type RootFolders = typeof RootFolders.Type
 
 /**

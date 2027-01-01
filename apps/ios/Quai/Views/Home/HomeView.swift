@@ -834,7 +834,7 @@ struct HomeView: View {
     /// The Storage tile in one of its views: now, its trend, what fills it. Large, while anything only
     /// seeds, Free up space's line under it opens it, the rest Storage.
     @ViewBuilder private func storageTile(_ tile: HomeTile, small: Bool) -> some View {
-        if let disk = connection.library?.disk {
+        if let disk = connection.library?.disk(for: tile) {
             if let seedingOnly = FreeUpSpaceLine.list(connection.seedingOnly, small: small) {
                 SplitTile {
                     opening(tile, isPart: true) { StorageView() } label: { storageView(tile, of: disk, small: false, framed: false) }
