@@ -12,7 +12,7 @@ import { HomeReads } from "../home/HomeReads.ts"
 import { HomeTime } from "../home/HomeTime.ts"
 import { isDownloadClient } from "../integrations/downloadClients.ts"
 import { DiskReadings, marksDisk, periodStart, resolution, shownMark, type StoredMark } from "./DiskReadings.ts"
-import { freeShare, type MediaDisk, readMediaDisks } from "./MediaDisks.ts"
+import { combinedSpace, freeShare, type MediaDisk, readMediaDisks } from "./MediaDisks.ts"
 
 /** A disk as the Storage screen shows it: now, the period's readings and marks. */
 interface DiskNow extends MediaDisk {
@@ -116,13 +116,13 @@ export class Storage extends Context.Service<Storage, {
       const read = (period: StoragePeriod, asked: MarksAsked) =>
         Effect.gen(function*() {
           const home = yield* linkedHome(link)
-          const { disks: read, unavailable } = yield* readMediaDisks(reads, home)
+          const media = yield* readMediaDisks(reads, home)
           const now = yield* Clock.currentTimeMillis
           const from = periodStart(period, now)
           const settings = yield* alerts.settings
           const timeZone = yield* time.zone
           const marks = marksAsked(yield* kept.marks, asked)
-          const disks = yield* disksNow(read, unavailable.length > 0)
+          const disks = yield* disksNow(media.disks, media.unavailable.length > 0)
           const shown = yield* Effect.forEach(disks, (disk) =>
             Effect.map(kept.readings(disk.id, from), (readings) =>
               storageDisk(disk, {
@@ -137,7 +137,8 @@ export class Storage extends Context.Service<Storage, {
             disks: [...shown].sort((left, right) =>
               freeShare(left) - freeShare(right)
             ),
-            unavailable
+            ...combinedSpace(media),
+            unavailable: media.unavailable
           }
         })
 

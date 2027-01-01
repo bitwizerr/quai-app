@@ -60,7 +60,7 @@ import {
 } from "../integrations/sonarr.ts"
 import { Journal } from "../journal/Journal.ts"
 import { grabRelease, searchReleases } from "../releases/InteractiveSearch.ts"
-import { readMediaDisks } from "../storage/MediaDisks.ts"
+import { combinedSpace, readMediaDisks } from "../storage/MediaDisks.ts"
 import { AddedToPick } from "./AddedToPick.ts"
 import {
   Added,
@@ -231,7 +231,7 @@ export class Library extends Context.Service<Library, {
           const disk = fullest === undefined
             ? undefined
             : { freeBytes: fullest.freeBytes, totalBytes: fullest.totalBytes }
-          const library = { items, ...(disk === undefined ? {} : { disk }), unavailable }
+          const library = { items, ...(disk === undefined ? {} : { disk }), ...combinedSpace(media), unavailable }
           return { ...library, version: versionOf(library) }
         })
 

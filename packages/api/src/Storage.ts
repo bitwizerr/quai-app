@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiError, HttpApiGroup, OpenApi } from "effect/http-api"
 import { DeviceAuth, HomeRequired } from "./Devices.ts"
-import { LibraryService } from "./Library.ts"
+import { DiskSpace, LibraryService } from "./Library.ts"
 import { SeedingTorrent } from "./SeedingTorrent.ts"
 import { Service } from "./Service.ts"
 
@@ -88,6 +88,8 @@ export const Storage = Schema.Struct({
   period: StoragePeriod,
   /** Fullest first (the smallest share free). */
   disks: Schema.Array(StorageDisk),
+  /** Space across the media disks for What Fills It, when several disks answered. */
+  mediaDiskSpace: Schema.optionalKey(DiskSpace),
   /** Services Quai Home reaches that couldn't be read this time: their disks show their last reading. */
   unavailable: Schema.Array(LibraryService)
 }).annotate({ identifier: "Storage" })

@@ -86,7 +86,10 @@ export type LibraryService = typeof LibraryService.Type
 export const Library = Schema.Struct({
   /** Newest first. */
   items: Schema.Array(LibraryItem),
+  /** The fullest media disk. */
   disk: Schema.optionalKey(DiskSpace),
+  /** Space across the media disks for What Fills It, when several disks answered. */
+  mediaDiskSpace: Schema.optionalKey(DiskSpace),
   /** Services Quai Home reaches that couldn't be read this time: their titles are missing. */
   unavailable: Schema.Array(LibraryService),
   /**
