@@ -168,13 +168,9 @@ export interface MediaServer {
      * hour; null when it has none to list it as. Until it is read, the library is listed without one.
      */
     readonly listedAsRead?: Read<string | null>
-    /** Servers with offset paging can look beyond the newest titles after an import. */
-    readonly pageSize?: number
-    readonly latestRead: (
-      lookup: MediaLookup,
-      listedAs: string | null,
-      start?: number
-    ) => Read<ReadonlyArray<ServerTitle>>
+    readonly latestRead: (lookup: MediaLookup, listedAs: string | null) => Read<ReadonlyArray<ServerTitle>>
+    /** For an imported title absent from the latest. Its ids still have to match. */
+    readonly byTitleRead?: (lookup: MediaLookup) => Read<ReadonlyArray<ServerTitle>>
     /**
      * The episodes of a series it has a file of: every one, or those of the lookup alone (Silo, which
      * finds an episode by the ids it is named by).
@@ -251,12 +247,16 @@ export const playbackEvents = (
  * TMDB or IMDb for a series. Never its name (Sonarr's "Our House (2022)" is the server's "Our
  * House", and a library in another language names it otherwise).
  */
-export const matchTitle = (titles: ReadonlyArray<ServerTitle>, lookup: MediaLookup): string | null => {
+const matchingTitles = (titles: ReadonlyArray<ServerTitle>, lookup: MediaLookup) => {
   const wanted = lookupIds(lookup)
-  return titles.find((title) =>
+  return titles.filter((title) =>
     wanted.some(([provider, id]) => title.ids.some(([known, value]) => known === provider && value === id))
-  )?.id ?? null
+  )
 }
+
+/** The first copy with a matching provider id, when the server has one. */
+export const matchTitle = (titles: ReadonlyArray<ServerTitle>, lookup: MediaLookup): string | null =>
+  matchingTitles(titles, lookup)[0]?.id ?? null
 
 /** Whether the server has a file of every episode of the lookup. */
 export const hasEpisodes = (onServer: ReadonlyArray<EpisodeOnServer>, lookup: EpisodesLookup) => {
@@ -282,14 +282,18 @@ export const offeredViewers = (
 export const watchIds = (service: MediaServerService) => ({
   sessions: `${service}:sessions`,
   users: `${service}:users`,
-  older: (kind: MediaLookup["_tag"], start: number) => `${service}:older:${kind}:${start}`,
+  byTitle: (subjectKey: string) => `${service}:title:${subjectKey}`,
   find: (subjectKey: string) => `${service}:find:${subjectKey}`,
-  episodes: (subjectKey: string) => `${service}:episodes:${subjectKey}`
+  episodes: (subjectKey: string, copy = 0) => `${service}:episodes${copy || ""}:${subjectKey}`
 })
 
 /** Running activities waiting for "Ready to watch", with a lookup to search the server by. */
 const awaitingAvailability = (context: WatchContext): ReadonlyArray<Activity> =>
-  runningWhere(context, (activity, flow) => activity.lookup !== null && awaitsAvailability(flow, activity))
+  runningWhere(context, (activity, flow) => {
+    const lookup = activity.lookup
+    return lookup !== null && (lookup._tag !== "Episodes" || lookup.episodes.length > 0) &&
+      awaitsAvailability(flow, activity)
+  })
 
 const available = (activity: Activity): ReadonlyArray<FlowEvent> => [{
   type: "media.available",
@@ -325,7 +329,7 @@ export const pressOn = (
 /**
  * A media server doesn't push to Quai: Quai Home reads, every 15 s, whether imported titles are
  * available (while some activity awaits it) and what plays (while a playback flow is on). A series
- * is found in two reads: the series among the latest by its ids, then its episodes. Its remote
+ * is found by its ids among the latest or by title, then its episodes are checked. Its remote
  * control runs the buttons of its own playbacks, as one-off calls through Quai Home. With several
  * servers, a title is available once any has it.
  */
@@ -336,8 +340,8 @@ export const mediaServerIntegration = (server: MediaServer) =>
     const ids = watchIds(server.service)
     // What played at the last reading, to tell started, moved and stopped apart.
     let playing = new Map<string, Playing>()
-    // Series found, by subject: their episodes are read next.
-    const series = new Map<string, string>()
+    // Each library can hold its own copy. Check the episodes of each copy separately.
+    const series = new Map<string, Map<string, string>>()
     // Whose library is listed, once the server said.
     let listedAs: string | null = null
     const titles = makePlayedTitles(server, reads)
@@ -360,45 +364,8 @@ export const mediaServerIntegration = (server: MediaServer) =>
       "playback.stop": press("playback.stop")
     }
 
-    // A large import can push a title out of the latest page before the first reading.
-    // Keep that watch running. Share one older page per kind across all waiting downloads.
-    const pages = new Map<MediaLookup["_tag"], { start: number; after: number; previous?: string }>()
-    const olderTitles = (context: WatchContext, awaiting: ReadonlyArray<Activity>) => {
-      const size = server.library.pageSize
-      if (!size) return []
-      const waiting = awaiting.filter((activity) => {
-        if (series.has(activity.subjectKey)) return false
-        // Activities already at Imported before this version have no imported flag.
-        const flow = context.flows.find((flow) => flow.id === activity.flowId)
-        return activity.imported ?? flow?.steps[activity.stepIndex]?.on === "media.imported"
-      })
-      return (["Movie", "Episodes"] as const).flatMap((kind) => {
-        const jobs = waiting.filter((activity) => activity.lookup?._tag === kind)
-        const lookup = jobs[0]?.lookup
-        if (!lookup) {
-          pages.delete(kind)
-          return []
-        }
-        const page = pages.get(kind)
-        if (!page) {
-          pages.set(kind, { start: size, after: context.now + 15_000 })
-          return []
-        }
-        if (page.after > context.now) return []
-        const read = server.library.latestRead(lookup, listedAs, page.start)
-        const watch = watchOf(ids.older(kind, page.start), read, 15)
-        return [{ kind, jobs, read, watch, size, ...page }]
-      })
-    }
-
-    const foundTitle = (activity: Activity, titles: ReadonlyArray<ServerTitle>) => {
-      const id = matchTitle(titles, activity.lookup!)
-      if (id === null) return []
-      if (activity.lookup!._tag === "Movie") return available(activity)
-      // The series is there: its episodes are watched next (the Hub syncs after each read).
-      series.set(activity.subjectKey, id)
-      return []
-    }
+    // Keep watching the latest too: a late scan can list the title under a translated name.
+    const missing = new Set<string>()
 
     /** A title an activity awaits: available once the server lists it (a series, then its episodes). */
     const readAvailability = (
@@ -408,38 +375,36 @@ export const mediaServerIntegration = (server: MediaServer) =>
       Effect.gen(function*() {
         const watchId = snapshot.watch.id
         const awaiting = awaitingAvailability(context)
-        const page = olderTitles(context, awaiting).find(({ watch }) => watch.id === watchId)
-        if (page) {
-          const answer = yield* readSnapshot(page.read, snapshot)
-          if (Option.isNone(answer)) return []
-          // Stop on a short page or if the server ignored the offset. Give a late scan
-          // five minutes before checking older entries again.
-          const first = answer.value[0]?.id
-          const more = answer.value.length === page.size && first !== undefined && first !== page.previous
-          pages.set(
-            page.kind,
-            more
-              ? { start: page.start + page.size, after: context.now + 15_000, previous: first }
-              : { start: page.size, after: context.now + 300_000 }
-          )
-
-          const jobs = new Map(page.jobs.map((job) => [job.subjectKey, job]))
-          return [...jobs.values()].flatMap((job) => foundTitle(job, answer.value))
-        }
         const activity = awaiting.find((candidate) =>
-          watchId === ids.find(candidate.subjectKey) || watchId === ids.episodes(candidate.subjectKey)
+          watchId === ids.find(candidate.subjectKey) || watchId === ids.byTitle(candidate.subjectKey) ||
+          series.get(candidate.subjectKey)?.has(watchId)
         )
         if (activity === undefined) return []
         const lookup = activity.lookup!
-        if (watchId === ids.episodes(activity.subjectKey)) {
-          const found = series.get(activity.subjectKey)
-          if (lookup._tag !== "Episodes" || found === undefined) return []
+        const found = series.get(activity.subjectKey)?.get(watchId)
+        if (lookup._tag === "Episodes" && found !== undefined) {
           const episodes = yield* readSnapshot(server.library.episodesRead(found, listedAs, lookup), snapshot)
           return Option.isSome(episodes) && hasEpisodes(episodes.value, lookup) ? available(activity) : []
         }
-        const titles = yield* readSnapshot(server.library.latestRead(lookup, listedAs), snapshot)
+        const read = watchId === ids.byTitle(activity.subjectKey)
+          ? server.library.byTitleRead?.(lookup)
+          : server.library.latestRead(lookup, listedAs)
+        if (!read) return []
+        const titles = yield* readSnapshot(read, snapshot)
         if (Option.isNone(titles)) return []
-        return foundTitle(activity, titles.value)
+        const matches = matchingTitles(titles.value, lookup)
+        if (matches.length === 0) {
+          if (server.library.byTitleRead) missing.add(activity.subjectKey)
+          return []
+        }
+        missing.delete(activity.subjectKey)
+        if (lookup._tag === "Movie") return available(activity)
+        const copies = [...new Set(matches.map((title) => title.id))]
+        series.set(
+          activity.subjectKey,
+          new Map(copies.map((id, index) => [ids.episodes(activity.subjectKey, index), id]))
+        )
+        return []
       })
 
     const integration: Integration = {
@@ -449,19 +414,31 @@ export const mediaServerIntegration = (server: MediaServer) =>
           const awaiting = awaitingAvailability(context)
           const keys = new Set(awaiting.map((activity) => activity.subjectKey))
           for (const key of series.keys()) if (!keys.has(key)) series.delete(key)
+          for (const key of missing) if (!keys.has(key)) missing.delete(key)
           const seen = new Set<string>()
           const listedAsRead = server.library.listedAsRead
           const watches = [
-            ...olderTitles(context, awaiting).map(({ watch }) => watch),
             ...(awaiting.length === 0 || listedAsRead === undefined ? [] : [watchOf(ids.users, listedAsRead, 3600)]),
             ...awaiting.flatMap((activity) => {
               if (seen.has(activity.subjectKey)) return []
               seen.add(activity.subjectKey)
               const lookup = activity.lookup!
               const found = series.get(activity.subjectKey)
-              return lookup._tag === "Episodes" && found !== undefined
-                ? [watchOf(ids.episodes(activity.subjectKey), server.library.episodesRead(found, listedAs, lookup), 15)]
-                : [watchOf(ids.find(activity.subjectKey), server.library.latestRead(lookup, listedAs), 15)]
+              if (lookup._tag === "Episodes" && found !== undefined) {
+                return [...found].map(([watchId, id]) =>
+                  watchOf(watchId, server.library.episodesRead(id, listedAs, lookup), 15)
+                )
+              }
+              const latest = watchOf(ids.find(activity.subjectKey), server.library.latestRead(lookup, listedAs), 15)
+              if (!server.library.byTitleRead || !missing.has(activity.subjectKey) || !lookup.title.trim()) {
+                return [latest]
+              }
+              // Temporary (docs/temporary-code.md): an older activity at Imported has no imported flag.
+              const flow = context.flows.find((candidate) => candidate.id === activity.flowId)
+              const imported = activity.imported ?? flow?.steps[activity.stepIndex]?.on === "media.imported"
+              return imported
+                ? [latest, watchOf(ids.byTitle(activity.subjectKey), server.library.byTitleRead(lookup), 15)]
+                : [latest]
             })
           ]
           if (anyEnabledFlow(context, "playback")) {

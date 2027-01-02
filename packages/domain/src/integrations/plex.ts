@@ -30,11 +30,8 @@ const container = <Fields extends Schema.Struct.Fields>(item: Schema.Struct<Fiel
 
 const query = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`
 
-/** One page: Plex pages by these, as headers or in the query. */
-const pageOf = (size: number, start = 0) => ({
-  "X-Plex-Container-Start": String(start),
-  "X-Plex-Container-Size": String(size)
-})
+/** One page from the start: Plex pages by these, as headers or in the query. */
+const firstPage = (size: number) => ({ "X-Plex-Container-Start": "0", "X-Plex-Container-Size": String(size) })
 
 const SessionItem = Schema.Struct({
   ratingKey: Schema.optional(Id),
@@ -365,16 +362,14 @@ export const titlesOf = (items: typeof LibraryItems.Type): ReadonlyArray<ServerT
 
 /**
  * The movies (type 1) or the series (type 2) Plex got last, across its libraries, newest first, with
- * their ids. A series' date is that of its last episode added, as in Jellyfin.
+ * their ids. Plex 1.43.6 returns HTTP 500 for the episode.addedAt sort on /library/all.
  */
-export const latestParams = (lookup: MediaLookup, start = 0): Record<string, string> => ({
+export const latestParams = (lookup: MediaLookup): Record<string, string> => ({
   type: lookup._tag === "Movie" ? "1" : "2",
-  sort: lookup._tag === "Movie" ? "addedAt:desc" : "episode.addedAt:desc",
+  sort: "addedAt:desc",
   includeGuids: "1",
-  ...pageOf(pageSize, start)
+  ...firstPage(100)
 })
-
-const pageSize = 100
 
 const Leaf = Schema.Struct({ parentIndex: Schema.optional(Schema.Number), index: Schema.optional(Schema.Number) })
 export const Leaves = container(Leaf)
@@ -404,7 +399,7 @@ export const historyLimit = 1000
 /** What was played on the server, the latest first: anyone's, as its owner's token sees it. */
 export const historyRead: Read<History> = {
   service: "plex",
-  path: query("/status/sessions/history/all", { sort: "viewedAt:desc", ...pageOf(historyLimit) }),
+  path: query("/status/sessions/history/all", { sort: "viewedAt:desc", ...firstPage(historyLimit) }),
   schema: History
 }
 
@@ -479,7 +474,7 @@ const Total = Schema.Struct({ MediaContainer: Schema.Struct({ totalSize: Schema.
 /** How many items of a type every library holds together: 1 a movie, 2 a series, 4 an episode. */
 export const totalRead = (type: "1" | "2" | "4"): Read<number> => ({
   service: "plex",
-  path: query("/library/all", { type, ...pageOf(0) }),
+  path: query("/library/all", { type, ...firstPage(0) }),
   schema: readAs(Total, Schema.Number, (list) => list.MediaContainer.totalSize),
   tolerated: true
 })
@@ -548,10 +543,19 @@ export const plexServer: MediaServer = {
     }
   },
   library: {
-    pageSize,
-    latestRead: (lookup, _listedAs, start) => ({
+    latestRead: (lookup) => ({
       service: "plex",
-      path: query("/library/all", latestParams(lookup, start)),
+      path: query("/library/all", latestParams(lookup)),
+      schema: readAs(LibraryItems, ServerTitles, titlesOf)
+    }),
+    byTitleRead: (lookup) => ({
+      service: "plex",
+      path: query("/library/all", {
+        type: lookup._tag === "Movie" ? "1" : "2",
+        // Sonarr disambiguates series with a trailing year that Plex leaves out.
+        title: lookup._tag === "Movie" ? lookup.title : lookup.title.replace(/ \(\d{4}\)$/, ""),
+        includeGuids: "1"
+      }),
       schema: readAs(LibraryItems, ServerTitles, titlesOf)
     }),
     episodesRead: (titleId) => ({

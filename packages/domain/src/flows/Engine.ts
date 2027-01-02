@@ -511,6 +511,7 @@ const sameStepChange = (currentActivity: Activity, index: number, event: Subject
   const unmovedActivity: Activity = {
     ...currentActivity,
     lookup: widenLookup(currentActivity.lookup, lookupOf(event.subject)),
+    movedAt: event.type === "media.imported" && !currentActivity.imported ? now : currentActivity.movedAt,
     lastEventAt: now
   }
   const wasBlocked = event.type === "media.imported" && index === currentActivity.stepIndex &&
@@ -579,8 +580,16 @@ export const onTick = (state: EngineState, flows: ReadonlyArray<Flow>, now: numb
   return changes.result
 }
 
-const hasExpired = (flow: Flow, activity: Activity, now: number) =>
-  flow.expireAfterMinutes !== undefined && now - activity.lastEventAt >= minutes(flow.expireAfterMinutes)
+const hasExpired = (flow: Flow, step: FlowStep, activity: Activity, now: number) => {
+  if (flow.expireAfterMinutes !== undefined && now - activity.lastEventAt >= minutes(flow.expireAfterMinutes)) {
+    return true
+  }
+  // A client can keep reporting the same progress forever. A missed import or a title
+  // the media server never matches mustn't leave the download on screen forever either.
+  if (flow.subject !== "media" || now - activity.movedAt < minutes(24 * 60)) return false
+  const waiting = activity.imported || step.on === "media.imported" || step.on === "media.downloaded"
+  return activity.tone === "stalled" || (waiting && awaitsAvailability(flow, activity))
+}
 
 /** A download that hasn't moved for the flow's time. */
 const hasStalled = (flow: Flow, step: FlowStep, activity: Activity, now: number) =>
@@ -588,7 +597,7 @@ const hasStalled = (flow: Flow, step: FlowStep, activity: Activity, now: number)
   now - activity.movedAt >= minutes(flow.stalledAfterMinutes)
 
 const tickChange = (flow: Flow, step: FlowStep, activity: Activity, now: number): Change | null => {
-  if (hasExpired(flow, activity, now)) {
+  if (hasExpired(flow, step, activity, now)) {
     return { activity: withPushRecorded({ ...activity, endedAt: now }, now), push: "End" }
   }
   // Turning grey goes at once; what the throttle held back goes once its time is over.

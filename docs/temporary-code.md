@@ -6,6 +6,7 @@ left: `git grep "docs/temporary-code.md"`.
 
 | Remove when | What | Why it's there |
 | --- | --- | --- |
+| No activity created before Quai Home recorded imports is still running | The Imported step fallback in `mediaServer.ts` and its legacy test | An activity already at Imported can still find an older Plex title after an upgrade. |
 | No iPhone runs an app from before 3.50 and no home upgrades from before 3.50 | `onDownloaded`, `choseImported` and `readsDownloaded` in `FlowStore.ts`, the argument in `FlowsHandlers.ts` and their tests | Only a legacy copy of Importing needs its event changed to Downloaded. An explicit choice of Imported stays. |
 | No home runs a Quai Home from before 3.50 | `apps/ios/Quai/Server/RetiredFlowsMiddleware.swift`, its test (`RetiredFlowsTests.swift`), its lines in `ServerSession.swift` and `project.yml` | That Quai Home still answers flows of a *day*; the app's client refuses a whole list for one it doesn't know |
 | No iPhone runs an app from before 3.52, and no home upgrades from before 3.52 | `DevicePreferences.viewers` (`packages/api/src/Devices.ts`), `followingChosenViewers` and `ownViewers` in `FlowStore.ts` (and `asking` in `FlowsHandlers.ts`), `Devices.viewers`, the viewers kept and heard again in `DevicesHandlers`' `savePreferences`, and their tests in `devices.test.ts` | Quai 3.50 and 3.51 chose the viewers for the whole iPhone, in Settings: its playback flows follow them, and they become the flows' own once its app chooses them flow by flow |

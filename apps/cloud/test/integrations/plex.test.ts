@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { defaultAlertSettings, inLanguage } from "@quai/api"
-import { type Activity, emptyState, onEvent } from "@quai/domain/flows/Engine.ts"
+import { type Activity, onEvent } from "@quai/domain/flows/Engine.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
 import {
@@ -36,8 +36,7 @@ import { type Call, makeFakeHome, recordedHome, testLink } from "../fakeHome.ts"
 import { fixture } from "../fixtures.ts"
 import { download, playback } from "../flows/helpers.ts"
 
-// Plex's answers here are written from its published API (developer.plex.tv/pms), not recorded
-// from a server: none was at hand.
+// The fixtures are written from Plex's published API (developer.plex.tv/pms).
 const plexFixture = (name: string) => fixture(`plex/${name}.json`)
 const body = (name: string) => JSON.stringify(plexFixture(name))
 const watchIds = watchIdsOf("plex")
@@ -242,12 +241,12 @@ describe("Plex's titles", () => {
     expect(matchTitle(titles("latest-movies", dune), { ...ourHouse, tvdbId: 693134 })).toBeNull()
   })
 
-  it("asks for the latest of the lookup's kind, a series by its last episode added", () => {
+  it("asks for the latest hundred by added date, including series across libraries", () => {
     expect(plexServer.library.latestRead(dune, null).path).toBe(
       "/library/all?type=1&sort=addedAt%3Adesc&includeGuids=1&X-Plex-Container-Start=0&X-Plex-Container-Size=100"
     )
     expect(plexServer.library.latestRead(ourHouse, null).path).toBe(
-      "/library/all?type=2&sort=episode.addedAt%3Adesc&includeGuids=1&X-Plex-Container-Start=0&X-Plex-Container-Size=100"
+      "/library/all?type=2&sort=addedAt%3Adesc&includeGuids=1&X-Plex-Container-Start=0&X-Plex-Container-Size=100"
     )
     expect(plexServer.library.listedAsRead).toBeUndefined()
   })
@@ -379,125 +378,139 @@ describe("Plex integration", () => {
       ])
     }).pipe(Effect.provide(link)))
 
-  it.effect("after import a movie outside the newest hundred is found without losing the latest watch", () =>
+  it.effect("a miss among the latest starts a title lookup, still matched by id, independently for each movie", () =>
     Effect.gen(function*() {
       const watcher = (yield* plex).watcher!
-      const lookup = { _tag: "Movie" as const, tmdbId: 693134, title: "Dune" }
-      const flow = {
-        ...download,
-        steps: download.steps.map((step) => step.id === "importing" ? { ...step, on: "media.imported" as const } : step)
-      }
-      const waiting = activity({ lookup })
-      const context = ctx([flow], [waiting])
-      const later = { ...context, now: 15_000 }
-      const [latest] = watcher.watches(context)
-      const watches = watcher.watches(later)
-      expect(watches).toContainEqual(latest)
-      const older = watches.find((watch) => watch.path.includes("Container-Start=100"))
-      expect(older).toBeDefined()
-      const events = yield* watcher.read({ watch: older!, status: 200, body: body("latest-movies") }, later)
-      expect(events.map((event) => event.type)).toEqual(["media.available"])
-      expect(watcher.watches(ctx([flow], []))).toEqual([])
+      const movie = (tmdbId: number, title: string) =>
+        activity({
+          imported: true,
+          key: String(tmdbId),
+          subjectKey: `movie:tmdb:${tmdbId}`,
+          lookup: { _tag: "Movie", tmdbId, title }
+        })
+      const missing = movie(42, "Another language")
+      const second = movie(693134, "L'été & l'hiver")
+      const first = ctx([download], [missing])
+      const [latest] = watcher.watches(first)
+      const empty = JSON.stringify({ MediaContainer: { size: 0 } })
+      const miss = { watch: latest!, status: 200, body: empty }
+      yield* watcher.read(miss, first)
+      const named = watcher.watches(first).find((item) => item.path.includes("title="))!
+      expect(named.path).toContain("title=Another+language")
+      expect(yield* watcher.read({ ...miss, watch: named }, first)).toEqual([])
+      const both = ctx([download], [missing, second])
+      const find = watcher.watches(both).find((item) => item.id === watchIds.find(second.subjectKey))!
+      expect(find.path).toContain("Container-Start=0")
+      yield* watcher.read({ ...miss, watch: find }, both)
+      const watches = watcher.watches(both)
+      expect(watches).toContainEqual(find)
+      const byTitle = watches.find((item) => item.path.includes("title=L%27%C3%A9t%C3%A9+%26+l%27hiver"))!
+      expect(byTitle.path).toContain("/library/all?type=1&")
+      expect(byTitle.path).toContain("includeGuids=1")
+      const read = (body: string, status = 200) => watcher.read({ watch: byTitle, status, body }, both)
+      for (const status of [503, 200]) expect(yield* read("unreadable", status)).toEqual([])
+      const sameName = (id: number) => ({ ratingKey: id, title: "L'été & l'hiver", Guid: [{ id: `tmdb://${id}` }] })
+      expect(yield* read(JSON.stringify({ MediaContainer: { Metadata: [sameName(7)] } }))).toEqual([])
+      const found = yield* read(JSON.stringify({ MediaContainer: { Metadata: [sameName(7), sameName(693134)] } }))
+      expect(found.map((event) => event.subject?.key)).toEqual([second.subjectKey])
+      expect(watcher.watches(first)).toContainEqual(named)
+      expect(watcher.watches(ctx([download], []))).toEqual([])
+      expect(watcher.watches(first)).toEqual([latest])
     }).pipe(Effect.provide(link)))
 
-  it.effect("a single step on Imported can end on availability without a Ready to watch step", () =>
+  it.effect("a series missing from the latest is asked by Sonarr's name without the year, then every episode", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* plex).watcher!
+      const lookup = {
+        _tag: "Episodes" as const,
+        tvdbId: 407046,
+        title: "Our House (2022)",
+        episodes: [1, 2, 3, 4].map((episode) => ({ season: 1, episode }))
+      }
+      const waiting = activity({ subjectKey: "series:tvdb:407046:dl:abc", lookup, imported: true })
+      const context = ctx([download], [waiting])
+      const [watch] = watcher.watches(context)
+      expect(yield* watcher.read({ watch: watch!, status: 503, body: "" }, context)).toEqual([])
+      expect(watcher.watches(context)).toEqual([watch])
+      yield* watcher.read({ watch: watch!, status: 200, body: JSON.stringify({ MediaContainer: {} }) }, context)
+      const title = watcher.watches(context).find((item) => item.path.includes("title="))!
+      expect(title.path).toBe("/library/all?type=2&title=Our+House&includeGuids=1")
+      const Metadata = [{ ratingKey: "210", title: "Our House", Guid: [{ id: "tvdb://407046" }] }]
+      yield* watcher.read(
+        { watch: title, status: 200, body: JSON.stringify({ MediaContainer: { Metadata } }) },
+        context
+      )
+      const [leaves] = watcher.watches(context)
+      expect(leaves?.path).toBe("/library/metadata/210/allLeaves")
+      const partial = JSON.stringify({ MediaContainer: { Metadata: [{ parentIndex: 1, index: 1 }] } })
+      expect(yield* watcher.read({ watch: leaves!, status: 200, body: partial }, context)).toEqual([])
+      const events = yield* watcher.read({ watch: leaves!, status: 200, body: body("leaves-notre-maison") }, context)
+      expect(events.map((event) => event.type)).toEqual(["media.available"])
+    }).pipe(Effect.provide(link)))
+
+  it.effect("the same series in two Plex libraries can have the new episode only in the second", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* plex).watcher!
+      const pack = activity({
+        imported: true,
+        subjectKey: "series:tvdb:407046:dl:abc",
+        lookup: {
+          _tag: "Episodes",
+          tvdbId: 407046,
+          title: "Our House (2022)",
+          episodes: [{ season: 1, episode: 1 }, { season: 1, episode: 2 }]
+        }
+      })
+      const context = ctx([download], [pack])
+      const [watch] = watcher.watches(context)
+      yield* watcher.read({ watch: watch!, status: 200, body: JSON.stringify({ MediaContainer: {} }) }, context)
+      const named = watcher.watches(context).find((item) => item.path.includes("title="))!
+      // Reduced from Plex 1.43.6 with two synthetic libraries.
+      const show = (ratingKey: string) => ({ ratingKey, title: "Our House (2022)", Guid: [{ id: "tvdb://407046" }] })
+      const metadata = (...Metadata: Array<unknown>) => JSON.stringify({ MediaContainer: { Metadata } })
+      yield* watcher.read({ watch: named, status: 200, body: metadata(show("304"), show("481")) }, context)
+      const files = watcher.watches(context)
+      expect(files.map((item) => item.path)).toEqual([
+        "/library/metadata/304/allLeaves",
+        "/library/metadata/481/allLeaves"
+      ])
+      const one = { parentIndex: 1, index: 1 }
+      const two = { parentIndex: 1, index: 2 }
+      const first = { watch: files[0]!, status: 200, body: metadata(one) }
+      const second = { watch: files[1]!, status: 200, body: metadata(one, two) }
+      expect(yield* watcher.read(first, context)).toEqual([])
+      expect(yield* watcher.read({ ...second, body: metadata(two) }, context)).toEqual([])
+      expect((yield* watcher.read(second, context)).map((event) => event.type)).toEqual(["media.available"])
+      expect(watcher.watches(ctx([], []))).toEqual([])
+      expect(yield* watcher.read(second, context)).toEqual([])
+    }).pipe(Effect.provide(link)))
+
+  it.effect("no episode numbers yet: wait for the lookup before watching files", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* plex).watcher!
+      const lookup = { _tag: "Episodes" as const, tvdbId: 407046, title: "Our House", episodes: [] }
+      const pack = activity({ imported: true, subjectKey: "series:tvdb:407046:dl:abc", lookup })
+      expect(hasEpisodes([], lookup)).toBe(false)
+      expect(watcher.watches(ctx([download], [pack]))).toEqual([])
+      const known = { ...pack, lookup: { ...lookup, episodes: [{ season: 1, episode: 1 }] } }
+      expect(watcher.watches(ctx([download], [known]))).toHaveLength(1)
+    }).pipe(Effect.provide(link)))
+
+  it.effect("a legacy Imported step can end on availability, even when the name differs in the latest", () =>
     Effect.gen(function*() {
       const watcher = (yield* plex).watcher!
       const steps = [{ ...download.steps[2]!, on: "media.imported" as const }]
       const flows = [{ ...download, steps, endOn: "media.available" as const }]
       const lookup = { _tag: "Movie" as const, tmdbId: 693134, title: "Dune" }
-      const subject = {
-        kind: "media" as const,
-        key: "movie:tmdb:693134",
-        title: "Dune",
-        mediaType: "movie" as const,
-        lookup
-      }
-      const { state } = onEvent(emptyState, flows, { type: "media.imported", subject }, 0)
-      const context = ctx(flows, [...state.activities.values()])
-      expect(watcher.watches(context)).toHaveLength(1)
-      const later = { ...context, now: 15000 }
-      const watch = watcher.watches(later).find((item) => item.id === watchIds.older("Movie", 100))!
-      const events = yield* watcher.read({ watch, status: 200, body: body("latest-movies") }, later)
-      expect(onEvent(state, flows, events[0]!, later.now).pushes.map((push) => push._tag)).toEqual(["End"])
-    }).pipe(Effect.provide(link)))
-
-  it.effect("a series on an older page cannot confirm a download whose episodes are still unknown", () =>
-    Effect.gen(function*() {
-      const watcher = (yield* plex).watcher!
-      const pack = activity({
-        imported: true,
-        subjectKey: "series:tvdb:407046",
-        lookup: { _tag: "Episodes", tvdbId: 407046, title: "Our House", episodes: [] }
-      })
-      const context = ctx([download], [pack])
-      watcher.watches(context)
-      const later = { ...context, now: 15000 }
-      const watch = watcher.watches(later).find((item) => item.id === watchIds.older("Episodes", 100))!
-      yield* watcher.read({ watch, status: 200, body: body("latest-shows") }, later)
-      const leaves = watcher.watches(later).find((item) => item.path.endsWith("/210/allLeaves"))!
-      const empty = JSON.stringify({ MediaContainer: { size: 0 } })
-      expect(yield* watcher.read({ watch: leaves, status: 200, body: empty }, later)).toEqual([])
-    }).pipe(Effect.provide(link)))
-
-  it.effect("one older page for several imports, paced across failures, keeping movies and series apart", () =>
-    Effect.gen(function*() {
-      const watcher = (yield* plex).watcher!
-      const movie = activity({ imported: true, lookup: { _tag: "Movie", tmdbId: 693134, title: "Dune" } })
-      const pack = activity({
-        imported: true,
-        subjectKey: "series:tvdb:407046",
-        lookup: { _tag: "Episodes", tvdbId: 407046, title: "Our House", episodes: [{ season: 1, episode: 4 }] }
-      })
-      const at = (now: number) => ({ ...ctx([download], [movie, { ...movie, key: "other" }, pack]), now })
-      const older = (now: number) =>
-        watcher.watches(at(now)).filter((watch) => watch.path.includes("Container-Start=100"))
-      expect(older(0)).toEqual([])
-      expect(older(14999)).toEqual([])
-      const pages = older(15000)
-      expect(pages).toHaveLength(2)
-      const first = pages.find((watch) => watch.path.includes("type=1"))!
-      const shows = pages.find((watch) => watch.path.includes("type=2"))!
-      for (const status of [503, 200]) {
-        expect(yield* watcher.read({ watch: first, status, body: "unreadable" }, at(15000))).toEqual([])
-        expect(older(15000)).toContainEqual(first)
-      }
-      const Metadata = Array.from({ length: 100 }, (_, index) => ({ ratingKey: index, Guid: [{ id: "tmdb://1" }] }))
-      const full = JSON.stringify({ MediaContainer: { Metadata } })
-      expect(yield* watcher.read({ watch: first, status: 200, body: full }, at(15000))).toEqual([])
-      expect(yield* watcher.read({ watch: shows, status: 200, body: body("latest-shows") }, at(15000))).toEqual([])
-      const leaves = watcher.watches(at(15000)).find((watch) => watch.path.endsWith("/210/allLeaves"))!
-      const incomplete = JSON.stringify({ MediaContainer: { Metadata: [{ parentIndex: 1, index: 1 }] } })
-      expect(yield* watcher.read({ watch: leaves, status: 200, body: incomplete }, at(15000))).toEqual([])
-      expect(yield* watcher.read({ watch: leaves, status: 200, body: body("leaves-notre-maison") }, at(15000)))
-        .toHaveLength(1)
-      const next = (now: number) => watcher.watches(at(now)).find((watch) => watch.path.includes("Container-Start=200"))
-      expect(next(29999)).toBeUndefined()
-      const second = next(30000)!
-      expect(yield* watcher.read({ watch: first, status: 200, body: body("latest-movies") }, at(30000))).toEqual([])
-      expect(yield* watcher.read({ watch: second, status: 200, body: body("latest-movies") }, at(30000))).toHaveLength(
-        1
-      )
-      expect(older(329999)).toEqual([])
-      expect(older(330000)).toHaveLength(1)
-      expect(watcher.watches(ctx([download], []))).toEqual([])
-      expect(watcher.watches({ ...ctx([download], [{ ...movie, imported: false }]), now: 400000 })).toHaveLength(1)
-    }).pipe(Effect.provide(link)))
-
-  it.effect("a server repeating the same full page does not keep advancing the offset", () =>
-    Effect.gen(function*() {
-      const watcher = (yield* plex).watcher!
-      const lookup = { _tag: "Movie" as const, tmdbId: 693134, title: "Dune" }
-      const context = ctx([download], [activity({ lookup, imported: true })])
-      const at = (now: number) => ({ ...context, now })
-      watcher.watches(context)
-      const Metadata = Array.from({ length: 100 }, (_, index) => ({ ratingKey: index }))
-      const full = JSON.stringify({ MediaContainer: { Metadata } })
-      for (const now of [15_000, 30_000]) {
-        const watch = watcher.watches(at(now)).find((item) => item.id.includes(":older:"))!
-        expect(yield* watcher.read({ watch, status: 200, body: full }, at(now))).toEqual([])
-      }
-      expect(watcher.watches(at(45_000)).map((watch) => watch.id)).toEqual([watchIds.find("movie:tmdb:693134")])
+      const waiting = activity({ lookup, stepIndex: 0 })
+      const context = ctx(flows, [waiting])
+      const [watch] = watcher.watches(context)
+      const empty = JSON.stringify({ MediaContainer: {} })
+      yield* watcher.read({ watch: watch!, status: 200, body: empty }, context)
+      expect(watcher.watches(context)).toHaveLength(2)
+      const events = yield* watcher.read({ watch: watch!, status: 200, body: body("latest-movies") }, context)
+      const state = { activities: new Map([["download|" + waiting.subjectKey, waiting]]) }
+      expect(onEvent(state, flows, events[0]!, 1000).pushes.map((push) => push._tag)).toEqual(["End"])
     }).pipe(Effect.provide(link)))
 
   it.effect("availability of episodes: the series among the latest, then its episodes once each has a file", () =>

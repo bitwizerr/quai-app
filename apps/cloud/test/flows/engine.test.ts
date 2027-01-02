@@ -332,6 +332,65 @@ describe("download flow", () => {
       expect((yield* engine.handle(ev.progress(0.01))).map((push) => push.activity.tone)).toEqual(["active"])
     })))
 
+  it("ends old imported and stalled activities once without saying they are ready", () => {
+    const day = 24 * 60 * 60_000
+    const lookup = { _tag: "Episodes" as const, tvdbId: 1, title: "Series", episodes: [] }
+    const series: Subject = { kind: "media", key: "series:tvdb:1:dl:abc", title: "Series", mediaType: "series", lookup }
+    const flows = [download]
+    const started = onEvent(emptyState, flows, ev.grabbed("abc", series), 0).state
+    const atZero = onEvent(started, flows, ev.progress(0), 0).state
+    const stalled = onTick(atZero, flows, 120 * 60_000).state
+    const unchanged = onEvent(stalled, flows, ev.progress(0), day - 1).state
+    const imported = onEvent(emptyState, flows, ev.imported(series), 0).state
+    for (const waiting of [unchanged, imported, onEvent(emptyState, flows, ev.imported(), 0).state]) {
+      expect(onTick(waiting, flows, day - 1).pushes.some((push) => push._tag === "End")).toBe(false)
+      const expired = onTick(waiting, flows, day)
+      expect(expired.pushes.map((push) => push._tag)).toEqual(["End"])
+      expect(expired.pushes[0]?.activity.tone).not.toBe("done")
+      expect(onTick(expired.state, flows, day + 1).pushes).toEqual([])
+      expect(onTick(expired.state, flows, day + 15 * 60_000).state.activities.size).toBe(0)
+    }
+    const resumed = onEvent(stalled, flows, ev.progress(0.5), day - 1).state
+    expect(onTick(resumed, flows, day).pushes).toEqual([])
+    const searching = onEvent(emptyState, flows, ev.added(), 0).state
+    expect(onTick(searching, flows, day).pushes).toEqual([])
+    const shorter = [{ ...download, expireAfterMinutes: 10 }]
+    expect(tags(onTick(imported, shorter, 600000).pushes)).toEqual(["End:2"])
+  })
+
+  it.effect("clears a backlog of stale downloads in one tick and keeps the fresh download", () =>
+    run(Effect.gen(function*() {
+      const engine = yield* Activities
+      const backlog = Array.from({ length: 500 }, (_, index) => {
+        const subject = { ...dune, key: `movie:tmdb:${index + 2}` }
+        return index % 2 === 0 ? ev.imported(subject) : ev.grabbed(String(index), subject)
+      })
+      yield* engine.handle(backlog)
+      yield* TestClock.adjust("2 hours")
+      yield* engine.tick()
+      yield* TestClock.adjust("22 hours")
+      yield* engine.handle(ev.grabbed("new"))
+      const ended = yield* engine.tick()
+      expect(ended).toHaveLength(backlog.length)
+      expect(ended.every((push) => push._tag === "End" && push.activity.tone !== "done")).toBe(true)
+      yield* TestClock.adjust("15 minutes")
+      yield* engine.tick()
+      expect([...(yield* engine.snapshot).activities.values()].map((activity) => activity.subjectKey)).toEqual([
+        dune.key
+      ])
+    })))
+
+  it("a late import on the same step gives the server time, a replay does not extend the wait", () => {
+    const flows = [download]
+    const day = 24 * 60 * 60_000
+    const grabbed = onEvent(emptyState, flows, ev.grabbed(), 0).state
+    const full = onEvent(grabbed, flows, ev.progress(1), 0).state
+    const imported = onEvent(full, flows, ev.imported(), day - 1).state
+    expect(onTick(imported, flows, day).pushes).toEqual([])
+    const replay = onEvent(imported, flows, ev.imported(), day + 1).state
+    expect(tags(onTick(replay, flows, 2 * day).pushes)).toEqual(["End:2"])
+  })
+
   it.effect("a custom flow filtered to series ignores movies; both flows follow series", () => {
     const anime: Flow = { ...download, id: "anime", name: "Anime", builtIn: false, filter: { mediaType: "series" } }
     return run(
