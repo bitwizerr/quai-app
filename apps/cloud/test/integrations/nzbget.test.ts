@@ -185,11 +185,24 @@ describe("NZBGet in Transfers", () => {
     expect(ids(jobs.reverse())).toEqual(first)
   })
 
-  it("history names failed moves and scans, omitting warnings, deleted jobs and private URLs", () => {
+  it("lists failed unpacks and completed downloads with a script warning in History", () => {
+    const result = ["WARNING/SPACE", "WARNING/PASSWORD", "WARNING/SCRIPT"].map((Status, NZBID) => ({
+      NZBID: NZBID + 1,
+      NZBName: "Job",
+      Status
+    }))
+    expect(Option.getOrThrow(readBody(nzbgetClient.historyRead, JSON.stringify({ result })))).toEqual([
+      { id: "1", name: "Job", failure: "space" },
+      { id: "2", name: "Job", failure: "unpack" },
+      { id: "3", name: "Job" }
+    ])
+  })
+
+  it("history names failed moves and scans, omitting unknown warnings, deleted jobs and private URLs", () => {
     const result = [
       { NZBID: 1, NZBName: "One", Status: "FAILURE/MOVE" },
       { NZBID: 2, NZBName: "Two", Status: "FAILURE/SCAN" },
-      { NZBID: 3, NZBName: "Three", Status: "WARNING/SPACE" },
+      { NZBID: 3, NZBName: "Three", Status: "WARNING/FUTURE" },
       { NZBID: 4, NZBName: "Four", Status: "DELETED/MANUAL" },
       { NZBID: 5, NZBName: "Five", Status: "FAILURE/BAD", FileSizeLo: 4, FileSizeHi: 2 ** 31 },
       { NZBID: 6, NZBName: "Six", Status: "UNKNOWN" },

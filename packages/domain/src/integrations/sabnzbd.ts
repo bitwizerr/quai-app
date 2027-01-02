@@ -121,11 +121,6 @@ const TransferOfQueue = readAs(Queue, Transfer, ({ queue }) => ({
 
 const VersionOfQueue = readAs(Queue, Schema.String, ({ queue }) => queue.version)
 
-/** A job SABnzbd has all of: repaired, unpacked, then kept in its history. `Failed`: it couldn't. */
-const History = Schema.Struct({
-  history: Schema.Struct({ slots: Schema.Array(Schema.Struct({ nzo_id: Schema.String, status: Schema.String })) })
-})
-
 // "Queued" in history waits for processing. In the queue it waits to download.
 const processingStages: Readonly<Record<string, JobStage>> = {
   Queued: "waiting",
@@ -138,14 +133,14 @@ const processingStages: Readonly<Record<string, JobStage>> = {
   Running: "runningScript"
 }
 
-const HistorySlots = Schema.Struct({
+const History = Schema.Struct({
   history: Schema.Struct({
     slots: Schema.Array(Schema.Struct({
       nzo_id: Schema.String,
       status: Schema.String,
-      name: Schema.optional(Schema.NullOr(Schema.String)),
-      bytes: Schema.optional(Schema.NullOr(Schema.Number)),
-      // Only finished jobs use these details. An unexpected value must not hide a processing job.
+      // A download's progress needs only its id and status, even when a detail is unreadable.
+      name: Schema.optional(Schema.Unknown),
+      bytes: Schema.optional(Schema.Unknown),
       completed: Schema.optional(Schema.Unknown),
       fail_message: Schema.optional(Schema.Unknown)
     }))
@@ -155,7 +150,9 @@ const HistorySlots = Schema.Struct({
 // Messages can contain file paths and URLs. Keep only the cause.
 const failureOf = (message: unknown): NonNullable<PastJob["failure"]> => {
   if (typeof message !== "string") return "unknown"
-  if (/disk full|no space|not enough space/i.test(message)) return "space"
+  if (/^Exit\(-?\d+\):/i.test(message)) return "script"
+  if (/disk (?:is )?full|no space|not enough space/i.test(message)) return "space"
+  if (/failed to move files/i.test(message)) return "move"
   if (/repair|par2|verification/i.test(message)) return "repair"
   if (/unpack|extract|unrar/i.test(message)) return "unpack"
   if (/\bscript\b/i.test(message)) return "script"
@@ -163,28 +160,28 @@ const failureOf = (message: unknown): NonNullable<PastJob["failure"]> => {
   return "unknown"
 }
 
-const PastJobs = readAs(HistorySlots, Schema.Array(PastJob), ({ history }) =>
+const PastJobs = readAs(History, Schema.Array(PastJob), ({ history }) =>
   history.slots.flatMap((slot) => {
     if (slot.status !== "Completed" && slot.status !== "Failed") return []
     return pastJob({
       id: slot.nzo_id,
-      name: slot.name,
-      sizeBytes: slot.bytes,
+      name: typeof slot.name === "string" ? slot.name : undefined,
+      sizeBytes: typeof slot.bytes === "number" ? slot.bytes : undefined,
       finishedAt: typeof slot.completed === "number" ? slot.completed : undefined,
       failure: slot.status === "Failed" ? failureOf(slot.fail_message) : undefined
     })
   }))
 
 const ProcessingOfHistory = readAs(
-  HistorySlots,
+  History,
   Schema.Array(ListedTorrent),
   ({ history }) =>
     history.slots.flatMap((slot) => {
-      if (!Object.hasOwn(processingStages, slot.status) || !slot.name) return []
+      if (!Object.hasOwn(processingStages, slot.status) || typeof slot.name !== "string" || !slot.name) return []
       return [listedJob({
         hash: slot.nzo_id,
         name: slot.name,
-        size: slot.bytes ?? 0,
+        size: typeof slot.bytes === "number" ? slot.bytes : 0,
         jobStage: processingStages[slot.status],
         paused: false,
         progress: 1,

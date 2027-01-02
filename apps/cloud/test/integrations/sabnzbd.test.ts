@@ -188,6 +188,25 @@ describe("SABnzbd in Transfers and its service tile", () => {
     expect(jobs.map(({ failure }) => failure)).toEqual(["repair", "unpack", "script", "space", "unknown"])
   })
 
+  it("recognizes SABnzbd's failure before words in a file name or script output", () => {
+    const slots = [
+      "Unpacking failed, write error or disk is full?",
+      "Failed to move files",
+      "Exit(1): Failed to move files",
+      "Exit(2): Repair failed, disk is full",
+      "Échec de la décompression"
+    ].map((fail_message, index) => ({ nzo_id: String(index), name: "Job", status: "Failed", fail_message }))
+    const jobs = Option.getOrThrow(readBody(sabnzbdClient.historyRead, JSON.stringify({ history: { slots } })))
+    expect(jobs.map(({ failure }) => failure)).toEqual(["space", "move", "script", "script", "unknown"])
+  })
+
+  it("unexpected history details never hide a finished download from the flow", () => {
+    const slots = [{ nzo_id: "SABnzbd_nzo_qxuqmlqz", status: "Completed", name: false, bytes: "unknown" }]
+    const answer = JSON.stringify({ history: { slots } })
+    expect(Option.getOrThrow(readBody(sabnzbdClient.progressAfterRead([bunny]), answer))).toHaveLength(1)
+    expect(Option.getOrThrow(readBody(sabnzbdClient.historyRead, answer))).toEqual([])
+  })
+
   it("a failed fetch can be named after a private URL, and its message can contain another", () => {
     const slots = [
       { nzo_id: "1", name: "https://example.org/nzb?key=private", status: "Failed" },

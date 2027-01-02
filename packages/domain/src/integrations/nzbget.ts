@@ -156,10 +156,13 @@ const HistoryEntry = Schema.Struct({
   FileSizeHi: Schema.optional(Schema.NullOr(Schema.Number))
 })
 
-const failureOf = (status: string): NonNullable<PastJob["failure"]> => {
+const failureOf = (status: string): PastJob["failure"] => {
   switch (status) {
     case "FAILURE/PAR":
       return "repair"
+    case "WARNING/SPACE":
+      return "space"
+    case "WARNING/PASSWORD":
     case "FAILURE/UNPACK":
       return "unpack"
     case "FAILURE/MOVE":
@@ -169,7 +172,7 @@ const failureOf = (status: string): NonNullable<PastJob["failure"]> => {
     case "FAILURE/FETCH":
       return "download"
     default:
-      return "unknown"
+      return status.startsWith("FAILURE/") ? "unknown" : undefined
   }
 }
 
@@ -178,14 +181,15 @@ const PastJobs = readAs(
   Schema.Array(PastJob),
   ({ result }) =>
     result.flatMap((job) => {
-      const failed = job.Status.startsWith("FAILURE/")
-      if (!failed && !job.Status.startsWith("SUCCESS/")) return []
+      const failure = failureOf(job.Status)
+      // A failed script leaves the downloaded files in place.
+      if (!failure && !job.Status.startsWith("SUCCESS/") && job.Status !== "WARNING/SCRIPT") return []
       return pastJob({
         id: String(job.NZBID),
         name: job.NZBName,
         sizeBytes: job.FileSizeLo == null ? undefined : bytes(job.FileSizeLo, job.FileSizeHi ?? 0),
         finishedAt: job.HistoryTime,
-        failure: failed ? failureOf(job.Status) : undefined
+        failure
       })
     }).sort((first, second) =>
       (second.finishedAt ?? 0) - (first.finishedAt ?? 0) || Number(first.id) - Number(second.id)
