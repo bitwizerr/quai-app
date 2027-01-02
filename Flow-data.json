@@ -1,0 +1,47 @@
+{
+  "syntheticEditor": {
+    "before": [
+      "media.added",
+      "media.grabbed",
+      "media.downloaded",
+      "media.imported",
+      "media.available"
+    ],
+    "invalidEdit": "Change last trigger to media.imported. The fourth step already uses it.",
+    "validEdit": "Remove the last step, save, leave, reopen.",
+    "after": [
+      "media.added",
+      "media.grabbed",
+      "media.downloaded",
+      "media.imported"
+    ]
+  },
+  "engine": {
+    "when": "Remove the last step while on Imported",
+    "nextHeartbeat": "One End, no ready notification",
+    "laterHeartbeat": "No duplicate end"
+  },
+  "plex": {
+    "movie": {
+      "tmdbId": 693134,
+      "ratingKey": "101"
+    },
+    "series": {
+      "tvdbId": 407046,
+      "ratingKey": "210",
+      "requiredEpisode": "S01E04"
+    },
+    "pageSize": 100,
+    "offsets": [
+      0,
+      100,
+      200
+    ],
+    "nonmatchingPage": "100 synthetic rows, ratingKey 0 to 99, tmdb://1",
+    "failedPage": [
+      "503",
+      "malformed JSON"
+    ],
+    "retryAfterShortOrRepeatedPageSeconds": 300
+  }
+}

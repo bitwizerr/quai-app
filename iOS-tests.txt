@@ -1,0 +1,49 @@
+Quai • 12e16da5be2bb024fc70d3d2f373f9dd9f2de324
+
+iPhone Duo • 835 passed, 49 skipped in the default run. Skipped tests require the preview server.
+SwiftFormat, SwiftLint and compiled catalog checks passed.
+
+Before fixes
+✘ Test importedCanEndTheFlowButCannotStartTwoSteps() recorded an issue
+✘ Test importedCanEndTheFlowButCannotStartTwoSteps() recorded an issue
+✘ Test anEarlierReadCannotUndoAnEdit() recorded an issue
+
+Selected results
+✔ Test anEarlierReadCannotUndoAnEdit() passed after 0.006 seconds.
+✔ Test aNewStepTakesAnEventNoStepUsesAndAFreeId() passed after 0.001 seconds.
+✔ Test importedCanEndTheFlowButCannotStartTwoSteps() passed after 0.001 seconds.
+✔ Suite FlowEditingTests passed after 0.008 seconds.
+✔ Suite FlowFilterTests passed after 0.002 seconds.
+✔ Suite FlowSubjectsTests passed after 0.002 seconds.
+✔ Suite RetiredFlowsTests passed after 0.002 seconds.
+✔ Suite SettledSaveTests passed after 0.414 seconds.
+✔ Test run with 884 tests in 117 suites passed after 14.334 seconds.
+** TEST SUCCEEDED **
+
+iPhone Duo · en • temporary XCUITest and synthetic Home
+t =     9.94s Added attachment named 'before'
+t =    17.54s Added attachment named 'duplicate'
+t =    22.51s Added attachment named 'edit'
+t =    29.47s Added attachment named 'reopened'
+Test Case '-[FlowUI.FlowUI testSave]' passed (29.795 seconds).
+
+iPhone Duo · fr • temporary XCUITest and synthetic Home
+t =     9.25s Added attachment named 'fr-before'
+t =    16.78s Added attachment named 'fr-duplicate'
+t =    21.78s Added attachment named 'fr-edit'
+t =    28.84s Added attachment named 'fr-reopened'
+Test Case '-[FlowUI.FlowUI testSave]' passed (29.119 seconds).
+
+iPhone 17e · en • temporary XCUITest and synthetic Home
+t =    13.50s Added attachment named 'before'
+t =    21.89s Added attachment named 'duplicate'
+t =    26.00s Added attachment named 'edit'
+t =    33.15s Added attachment named 'reopened'
+Test Case '-[FlowUI.FlowUI testSave]' passed (33.504 seconds).
+
+iPhone 17e · fr • temporary XCUITest and synthetic Home
+t =    10.31s Added attachment named 'fr-before'
+t =    18.35s Added attachment named 'fr-duplicate'
+t =    22.36s Added attachment named 'fr-edit'
+t =    29.18s Added attachment named 'fr-reopened'
+Test Case '-[FlowUI.FlowUI testSave]' passed (29.493 seconds).

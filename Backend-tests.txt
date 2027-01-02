@@ -1,0 +1,192 @@
+Quai • 12e16da5be2bb024fc70d3d2f373f9dd9f2de324
+
+Initial regression run before fixes
+FAIL  test/devices.test.ts > an iPhone's own flows > Downloaded: an app from before reads the Importing step on Imported, and what it saves stays on Downloaded
+FAIL  test/flows/engine.test.ts > a flow edited under a running activity > removing Ready to watch ends a download already at Imported exactly once
+FAIL  test/integrations/plex.test.ts > Plex integration > after import a movie outside the newest hundred is found without losing the latest watch
+Tests  3 failed | 171 passed (174)
+
+Repeated page case added during review, before guard
+FAIL  test/integrations/plex.test.ts > Plex integration > a server repeating the same full page does not keep advancing the offset
+Tests  1 failed | 27 passed (28)
+
+Final focused run • 177 tests included in workspace total
+✓ test/integrations/jellyfin.test.ts > Jellyfin identity > finds a title by its id only: another name, another language, a namesake 1ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin identity > finds a series Jellyfin knows only by TMDB or IMDb (no TVDB without its plugin) 0ms
+✓ test/integrations/jellyfin.test.ts > the viewers an iPhone can choose, as Jellyfin lists its users > every enabled user, by name 2ms
+✓ test/integrations/jellyfin.test.ts > the viewers an iPhone can choose, as Jellyfin lists its users > a disabled user, and one Jellyfin names nothing, are left out; a name twice is once 0ms
+✓ test/integrations/jellyfin.test.ts > the viewers an iPhone can choose, as Jellyfin lists its users > Jellyfin has no user: none to choose 0ms
+✓ test/integrations/jellyfin.test.ts > the players a playback flow can follow, as Jellyfin lists its devices > every device, most recently used first, by the name its sessions carry, once each 9ms
+✓ test/integrations/jellyfin.test.ts > the players a playback flow can follow, as Jellyfin lists its devices > a device Jellyfin names nothing is left out, one without a date goes last; no device, none to choose 0ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin sessions > reads what plays, with position and runtime 1ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin sessions > says who plays, and the title it is of: an episode's series to ask the ids of, a movie with its own 0ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin sessions > says its app, its streams and whether its player takes commands 1ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin sessions > a playback's subject carries its player, its viewer, its title once known and its runtime 0ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin sessions > started with a timeline, then position, then stopped; paused holds the fraction 0ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin sessions > reads the session from a playback subject 0ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin integration > lists the library as an administrator: Jellyfin leaves recent titles out without a user 4ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin integration > availability of a movie: the users first, then the latest movies as the administrator, matched by id 11ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin integration > availability of episodes: the series among the latest by id, then its episodes, counted once they have a file 5ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin integration > playback: sessions watched only with a playback flow on; started, then position, then stopped 4ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin integration > the title a playback is of > an episode: its series' ids are asked of Jellyfin once, however long it plays 13ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin integration > the title a playback is of > a movie names its own ids: nothing is asked 6ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin integration > the title a playback is of > Jellyfin not answering for the series: no title, asked again at the next reading 10ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin integration > the title a playback is of > a title Jellyfin knows by no id of the library's, or no longer has: none, and not asked again 10ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin integration > the title a playback is of > no home connected: what plays is still followed, without its title 1ms
+✓ test/integrations/jellyfin.test.ts > Jellyfin integration > its actions are the Jellyfin remote, on the activity's session, as calls through Quai Home 4ms
+✓ test/integrations/silo.test.ts > Silo sessions > reads what plays, anyone's: an episode titled as Jellyfin's, its app as the player, seconds as milliseconds 2ms
+✓ test/integrations/silo.test.ts > Silo sessions > says its streams; without playback control, its player takes Stop alone 1ms
+✓ test/integrations/silo.test.ts > Silo sessions > nothing plays: an empty page; an answer that isn't Silo's is none 2ms
+✓ test/integrations/silo.test.ts > Silo sessions > a session that says little: named after Silo, no timeline without a duration 0ms
+✓ test/integrations/silo.test.ts > Silo sessions > a play without a profile is its account's; one Silo matched to nothing is of no title 1ms
+✓ test/integrations/silo.test.ts > Silo sessions > a playback's key names Silo, so its buttons go to Silo and never to Jellyfin or Plex 0ms
+✓ test/integrations/silo.test.ts > the players a playback flow can follow, as Silo's last plays name them > the apps of its last plays, each once, the latest first; a play whose app said no name is Silo's 1ms
+✓ test/integrations/silo.test.ts > the viewers an iPhone can choose, as Silo's last plays name them > whom its last plays were for, each once, the latest first: Silo lists its profiles nowhere else 1ms
+✓ test/integrations/silo.test.ts > Silo's titles > asks for the title by the ids Silo names it by: a movie by TMDB then IMDb, a series by TVDB, TMDB, IMDb 0ms
+✓ test/integrations/silo.test.ts > Silo's titles > found by an id Silo and the library share, never by name; nothing found is none 5ms
+✓ test/integrations/silo.test.ts > Silo's titles > a title's ids: those Silo lists, and the one its content id is made of when it lists none 1ms
+✓ test/integrations/silo.test.ts > Silo's titles > a series' episodes: those of the lookup, asked by their ids, made of the series' 2ms
+✓ test/integrations/silo.test.ts > Silo's titles > more episodes than Silo answers in one read: the last 200 asked, the others taken as there once those are 3ms
+✓ test/integrations/silo.test.ts > what the home watched on Silo > an episode's series, by its content id 0ms
+✓ test/integrations/silo.test.ts > what the home watched on Silo > each movie played and each series an episode of was, dated by its last play; another kind left out 3ms
+✓ test/integrations/silo.test.ts > what the home watched on Silo > named by their TMDB id; one Silo knows no TMDB id of, or didn't describe, is left out 0ms
+✓ test/integrations/silo.test.ts > what the home watched on Silo > two reads: the plays watched to their end, anyone's, then the titles played with their ids 23ms
+✓ test/integrations/silo.test.ts > what the home watched on Silo > Silo silent, nothing played, or its titles unread: nothing watched, and no read for nothing 22ms
+✓ test/integrations/silo.test.ts > Silo integration > playback: its sessions watched only with a playback flow on; started, then position, then stopped 5ms
+✓ test/integrations/silo.test.ts > Silo integration > the title of what plays is in Silo's own id of it: nothing is asked 4ms
+✓ test/integrations/silo.test.ts > Silo integration > a title Silo names by its IMDb id alone: its other ids are asked of Silo 5ms
+✓ test/integrations/silo.test.ts > Silo integration > availability of a movie: found by its ids; no user to list the library as 2ms
+✓ test/integrations/silo.test.ts > Silo integration > availability of episodes: the series by its ids, then its episodes once each has a file 1ms
+✓ test/integrations/silo.test.ts > Silo integration > Pause or Resume by what the playback does now, Stop: each an administrator's command, applied once 6ms
+✓ test/integrations/silo.test.ts > the home's media servers, with Silo > every one Quai Home reaches, Jellyfin first, then Plex, then Silo 0ms
+✓ test/integrations/plex.test.ts > Plex sessions > reads what plays: an episode titled as Jellyfin's, its player, milliseconds as Plex counts them 3ms
+✓ test/integrations/plex.test.ts > Plex sessions > streams Plex writes otherwise than expected: the playback stays, without them 1ms
+✓ test/integrations/plex.test.ts > Plex sessions > a song: its audio alone, sent as it is or converted 2ms
+✓ test/integrations/plex.test.ts > Plex sessions > the players Plex commands: those that take playback, or don't say; none is none, not unreadable 3ms
+✓ test/integrations/plex.test.ts > Plex sessions > nothing plays: Plex leaves the list out, which is none, not an answer Quai can't read 1ms
+✓ test/integrations/plex.test.ts > Plex sessions > a session without its id, or with nothing known of its item, is left out; one without a runtime has no timeline 1ms
+✓ test/integrations/plex.test.ts > Plex sessions > a playback's key names Plex, so its buttons go to Plex and never to Jellyfin 0ms
+✓ test/integrations/plex.test.ts > the players a playback flow can follow, as Plex lists its devices > its devices by name, once each, a nameless one left out; none when Plex lists none 0ms
+✓ test/integrations/plex.test.ts > the players a playback flow can follow, as Plex lists its devices > the names its sessions carry are among them: a playback's player is one a flow can follow 1ms
+✓ test/integrations/plex.test.ts > the players a playback flow can follow, as Plex lists its devices > a home with both servers lists the players of both, a name both know once, Jellyfin's first 0ms
+✓ test/integrations/plex.test.ts > the viewers an iPhone can choose, as Plex lists its accounts > its accounts by name, once each, the one without a name left out; none when Plex lists none 0ms
+✓ test/integrations/plex.test.ts > the viewers an iPhone can choose, as Plex lists its accounts > a home with both servers offers the viewers of both, a name both know once, those chosen first 0ms
+✓ test/integrations/plex.test.ts > Plex's titles > found by an id Plex and the library share, never by name; a title Plex matched to nothing has none 2ms
+✓ test/integrations/plex.test.ts > Plex's titles > asks for the latest of the lookup's kind, a series by its last episode added 0ms
+✓ test/integrations/plex.test.ts > Plex's titles > a series' episodes: those Plex lists have a file 1ms
+✓ test/integrations/plex.test.ts > what the home watched on Plex > each movie played and each series an episode of was, by Plex's id, dated by its last play 0ms
+✓ test/integrations/plex.test.ts > what the home watched on Plex > named by their TMDB id; one Plex knows no TMDB id of, or didn't describe, is left out 0ms
+✓ test/integrations/plex.test.ts > what the home watched on Plex > two reads: the plays, anyone's, then the titles played with their ids 29ms
+✓ test/integrations/plex.test.ts > what the home watched on Plex > Plex silent, nothing played, or its titles unread: nothing watched, and no read for nothing 17ms
+✓ test/integrations/plex.test.ts > Plex integration > playback: its sessions watched only with a playback flow on; started, then position, then stopped 8ms
+✓ test/integrations/plex.test.ts > Plex integration > the titles of what plays are asked of Plex by its ids, both in one read, once 6ms
+✓ test/integrations/plex.test.ts > Plex integration > availability of a movie: among the latest by its id; no user to list the library as 2ms
+✓ test/integrations/plex.test.ts > Plex integration > after import a movie outside the newest hundred is found without losing the latest watch 2ms
+✓ test/integrations/plex.test.ts > Plex integration > one older page for several imports, paced across failures, keeping movies and series apart 3ms
+✓ test/integrations/plex.test.ts > Plex integration > a server repeating the same full page does not keep advancing the offset 2ms
+✓ test/integrations/plex.test.ts > Plex integration > availability of episodes: the series among the latest, then its episodes once each has a file 1ms
+✓ test/integrations/plex.test.ts > Plex integration > Stop ends the session from the server; Play / Pause goes to the player, by what it does now 6ms
+✓ test/integrations/plex.test.ts > the home's media servers > every one Quai Home reaches, Jellyfin first; none without one 0ms
+✓ test/flows/engine.test.ts > download flow > follows a movie from the add to available, then forgets it after the linger 16ms
+✓ test/flows/engine.test.ts > download flow > downloaded once its download client has all of it: Importing, at once and once, before the import is done 4ms
+✓ test/flows/engine.test.ts > download flow > imported before its client said 100 %, or with no client read (usenet): it was downloaded 2ms
+✓ test/flows/engine.test.ts > download flow > a flow with a step of its own on Imported goes through both; one that ends on Downloaded ends at 100 % 2ms
+✓ test/flows/engine.test.ts > download flow > a download's first progress goes within 5 s, then one every 2 min at most, the last one flushed on tick 30ms
+✓ test/flows/engine.test.ts > download flow > says of each progress whether it reached another ten of percent; a step or a tone changed isn't one 3ms
+✓ test/flows/engine.test.ts > download flow > an ETA that turns unknown clears the last one 1ms
+✓ test/flows/engine.test.ts > download flow > one activity per title; never backwards; a missed webhook starts at its step 1ms
+✓ test/flows/engine.test.ts > download flow > a season pack imported one episode at a time keeps its title and waits for every episode 2ms
+✓ test/flows/engine.test.ts > download flow > a lookup keeps the ids it had and takes the ones a later event brings 0ms
+✓ test/flows/engine.test.ts > download flow > a later event about more episodes widens what the activity follows 1ms
+✓ test/flows/engine.test.ts > download flow > a blocked import turns the activity grey at once with its reason, until it's imported 1ms
+✓ test/flows/engine.test.ts > download flow > a download gone from the client ends its activity grey; the next grab starts its own 1ms
+✓ test/flows/engine.test.ts > download flow > a download that trickles without gaining a percent turns grey after 2 h 8ms
+✓ test/flows/engine.test.ts > download flow > moves on a new percent only 0ms
+✓ test/flows/engine.test.ts > download flow > grey after 2 h without progress, back when it moves 2ms
+✓ test/flows/engine.test.ts > download flow > a custom flow filtered to series ignores movies; both flows follow series 1ms
+✓ test/flows/engine.test.ts > download flow > pushes leave in the order the engine made them, even from two fibers (verify skill: live-activity-pushes) 8ms
+✓ test/flows/engine.test.ts > download flow > a turned-off flow starts nothing 1ms
+✓ test/flows/engine.test.ts > playback flow > one step that stays while playing, and ends on stop 1ms
+✓ test/flows/engine.test.ts > playback flow > the end time drifting by milliseconds pushes nothing; a pause goes at once; a seek within 5 s 5ms
+✓ test/flows/engine.test.ts > playback flow > a seek goes 5 s after the last push: only a download's progress waits 2 min 1ms
+✓ test/flows/engine.test.ts > playback flow > expires after 15 min without news 0ms
+✓ test/flows/engine.test.ts > playback flow > it follows some viewers: another's playback starts nothing, nor one of no named viewer 1ms
+✓ test/flows/engine.test.ts > playback flow > it follows some players: a playback on another starts nothing; no player named is every player 1ms
+✓ test/flows/engine.test.ts > playback flow > its player and its viewer both count: a followed player's playback of a viewer not followed starts nothing 1ms
+✓ test/flows/engine.test.ts > request flow > pending then approved; approved alone starts nothing 0ms
+✓ test/flows/engine.test.ts > a flow edited under a running activity > removing Ready to watch ends a download already at Imported exactly once 0ms
+✓ test/flows/engine.test.ts > a flow edited under a running activity > an import after the client reached 100 percent is still recorded for the media server 0ms
+✓ test/flows/engine.test.ts > a flow edited under a running activity > a tick ends it and forgets it, like a deleted flow 0ms
+✓ test/flows/engine.test.ts > a flow edited under a running activity > a data event ends it and forgets it 0ms
+✓ test/flows/engine.test.ts > a flow disabled under a running activity > a tick ends it and forgets it 0ms
+✓ test/flows/engine.test.ts > a flow disabled under a running activity > a data event ends it instead of updating it 0ms
+✓ test/flows/engine.test.ts > a title deleted > its search ends off the screen at once and is forgotten; another title's stays 0ms
+✓ test/flows/engine.test.ts > a title deleted > a series: every torrent's activity, not another series' whose id starts the same 0ms
+✓ test/flows/engine.test.ts > a title deleted > one ended already is forgotten without a push; none of it: nothing changes 0ms
+✓ test/flows/flowStore.test.ts > the viewers an app from before chose for its whole iPhone > are a playback flow's while it names none; another flow, or one with its own, is as it is 2ms
+✓ test/flows/flowStore.test.ts > the viewers an app from before chose for its whole iPhone > the engine follows them, and they become the flows' own, no longer the preferences' 48ms
+✓ test/flows/flowStore.test.ts > each iPhone's flows > no iPhone paired: the built-in flows run, for none 7ms
+✓ test/flows/flowStore.test.ts > each iPhone's flows > a new iPhone gets its own copies of the built-in flows, run by owned ids 18ms
+✓ test/flows/flowStore.test.ts > each iPhone's flows > an iPhone paired before Downloaded reads its Importing step on it, where it kept the step as shipped 12ms
+✓ test/flows/flowStore.test.ts > each iPhone's flows > a Today's releases flow kept from when it was one is deleted, its other flows as they were 7ms
+✓ test/devices.test.ts > pairing > a QR code pairs one iPhone, once, within 10 minutes 72ms
+✓ test/devices.test.ts > pairing > the iPhone routes need its token; a removed iPhone is locked out 44ms
+✓ test/flows/flowStore.test.ts > each iPhone's flows > the home's flows from before, and the choices each iPhone made on them, aren't carried over 11ms
+✓ test/flows/flowStore.test.ts > each iPhone's flows > saves, deletes and resets only the iPhone's own; a removed iPhone's flows go with it 13ms
+✓ test/devices.test.ts > pairing > an iPhone that disconnects is forgotten, its flows and channels with it, the others kept 37ms
+✓ test/devices.test.ts > pairing > an iPhone paired while a title downloads finds it at its first read 39ms
+✓ test/devices.test.ts > pairing > Remove takes a title on its way off its iPhone alone, at once; it starts again at its next step 58ms
+✓ test/devices.test.ts > pairing > an iPhone that allowed notifications before pairing gets alerts from the start 20ms
+✓ test/devices.test.ts > pairing > an iPhone is written to in the language it reports, at pairing and each time it changes 30ms
+✓ test/devices.test.ts > pairing > an iPhone's notification token sent after pairing makes it notified, and the console says so 41ms
+✓ test/devices.test.ts > pairing > lists the running activities to the iPhone 19ms
+✓ test/devices.test.ts > preferences > an iPhone's preferences hold no flow: its flows are its own, the built-in ones to start with 17ms
+✓ test/devices.test.ts > preferences > keeps the Home tiles as the iPhone set them, their sizes and names it doesn't know included 27ms
+✓ test/devices.test.ts > preferences > keeps the Seerr lists of its Search tab: shown or not, and the ones it unchecked 17ms
+✓ test/devices.test.ts > alerts: the home's settings, each iPhone's notifications > one iPhone sets the home's alerts, every iPhone reads them 37ms
+✓ test/devices.test.ts > alerts: the home's settings, each iPhone's notifications > an app that reads the VPN reads and sets VPN down; one from before leaves it as the home has it 34ms
+✓ test/devices.test.ts > alerts: the home's settings, each iPhone's notifications > an iPhone's VPN down notification: kept by an app that can't read it, chosen once its app reads it 21ms
+✓ test/devices.test.ts > alerts: the home's settings, each iPhone's notifications > each iPhone chooses its own notifications; the home's thresholds stay the home's 38ms
+✓ test/devices.test.ts > alerts: the home's settings, each iPhone's notifications > the app of when alerts were per iPhone: its switches become its notifications, its thresholds are ignored 13ms
+✓ test/devices.test.ts > the viewers an iPhone follows > Jellyfin's enabled users are the viewers to choose from 29ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a home on Jellyfin and Plex: the viewers of both, Jellyfin's first, a name both know once 20ms
+✓ test/devices.test.ts > the viewers an iPhone follows > Jellyfin silent beside Plex: Plex's viewers all the same 21ms
+✓ test/devices.test.ts > the viewers an iPhone follows > no media server answering, or none reached: no viewer to choose but those chosen, without failing 36ms
+✓ test/devices.test.ts > the viewers an iPhone follows > the viewers an iPhone chose come first, one no server names any more too, then the others 18ms
+✓ test/devices.test.ts > the viewers an iPhone follows > an iPhone that chose nothing follows everyone, a playback of no named viewer too 19ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a playback of a viewer one iPhone doesn't follow is not its own: another iPhone still has it 41ms
+✓ test/devices.test.ts > the viewers an iPhone follows > Not named chosen: the playbacks no viewer is named of, alone or beside the viewers chosen 18ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a viewer taken off while they play: their playback leaves the iPhone at once, and its reading after brings nothing back 25ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a viewer followed again while they play: their playback is back at once, and only once 23ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a paused playback is not read again while nothing changes: its viewer followed again long after, it is back all the same 19ms
+✓ test/devices.test.ts > the viewers an iPhone follows > no playback flow on: the servers are no longer read, so what played is forgotten and not brought back 22ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a playback's activity says where, whose, of what title and how far in; another activity doesn't 17ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a playback whose server says neither who nor what, nor how long: its player alone 20ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a flow saved with a player filter, from before: listed without it, and it follows every player 19ms
+✓ test/devices.test.ts > the viewers an iPhone follows > the title a playback is of may come after it started: its next reading says it 20ms
+✓ test/devices.test.ts > the viewers an iPhone follows > preferences saved by an older app, without viewers: those this iPhone chose stay 25ms
+✓ test/devices.test.ts > the viewers an iPhone follows > preferences saved with the same viewers: what plays is not heard again, its next reading is 38ms
+✓ test/devices.test.ts > the viewers an iPhone follows > Jellyfin's devices are the players a playback flow can follow, most recently used first 24ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a home on Jellyfin and Plex: the players of both, Jellyfin's first, a name both know once 27ms
+✓ test/devices.test.ts > the viewers an iPhone follows > Jellyfin silent beside Plex: Plex's players all the same 23ms
+✓ test/devices.test.ts > the viewers an iPhone follows > no media server answering, or none in the home: no player to choose, without failing 35ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a playback on a player one iPhone's flow doesn't follow is not its own: another iPhone still has it 46ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a player taken off a flow while it plays: its playback leaves at once; followed again, it is back at once 21ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a playback flow follows the viewers its filter names: another's playback is not its own, at once 42ms
+✓ test/devices.test.ts > the viewers an iPhone follows > the viewers an app from before chose for its iPhone are its playback flows', until a flow has its own 35ms
+✓ test/devices.test.ts > the viewers an iPhone follows > an app from before reads a filter without players nor viewers, which would fail its whole list 20ms
+✓ test/devices.test.ts > the viewers an iPhone follows > a playback flow reset to how Quai ships it follows every player again, at once 13ms
+✓ test/devices.test.ts > an iPhone's own flows > Downloaded: an app from before reads the Importing step on Imported, and what it saves stays on Downloaded 25ms
+✓ test/devices.test.ts > an iPhone's own flows > create, edit and delete a flow; a built-in one deleted comes back by its reset 27ms
+✓ test/devices.test.ts > an iPhone's own flows > one iPhone's flows are its own: another neither sees, changes, deletes nor tests them 25ms
+✓ test/devices.test.ts > an iPhone's own flows > an activity swiped away is forgotten with where it was, until the iPhone shows it again 17ms
+✓ test/devices.test.ts > quiet > the iPhone says when its Focus filter turns quiet on and off 12ms
+✓ test/devices.test.ts > quiet > the journal says when an iPhone turns quiet on or off, once per change 17ms
+✓ test/devices.test.ts > quietTurned > turns on or off only when the report differs from what was known 0ms
+✓ test/devices.test.ts > test notification > reaches the iPhone that asked, as a plain notification 17ms
+✓ test/devices.test.ts > test notification > is written in French for an iPhone in French 23ms
+✓ test/devices.test.ts > test notification > says Quai Home has no token for an iPhone that never sent one, and sends nothing 19ms
+✓ test/devices.test.ts > test notification > says what Apple answered, journals it, and forgets a token Apple says is gone 22ms
+✓ test/devices.test.ts > test notification > says Quai Cloud didn't send it when no APNs key is there, and journals it as the Cloud's 26ms
+Test Files  6 passed (6)
+Tests  177 passed (177)
