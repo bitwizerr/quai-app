@@ -250,6 +250,10 @@ export class Transfers extends Context.Service<Transfers, {
               client.historyRead !== undefined
           )
           const answers = yield* ClientAnswers.ask(clients, (client) => reads.read(client.historyRead))
+          // Back from History, an earlier queue can still show a job the client just finished.
+          for (const { client, answer } of answers) {
+            if (Option.isSome(answer) && answer.value.length > 0) yield* reads.forget(client.id)
+          }
           return {
             clients: answers.map(({ client, answer }) => ({
               instance: { id: client.id, name: client.name },

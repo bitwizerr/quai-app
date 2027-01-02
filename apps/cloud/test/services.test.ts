@@ -765,6 +765,32 @@ describe("GET /api/transfers/history", () => {
       expect((yield* transfers.jobHistory()).clients.map(({ jobs }) => jobs?.length)).toEqual([1, 1])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("returning from History never puts a just finished job back in a cached queue", () =>
+    Effect.gen(function*() {
+      let done = false
+      const { transfers } = yield* phoneOn({
+        services: ["sabnzbd", "sabnzbd-2"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => {
+            if (path.includes("mode=history")) {
+              const slots = done && path.includes("Completed")
+                ? [{ nzo_id: "1", name: "One", status: "Completed" }]
+                : []
+              return { json: { history: { slots } } }
+            }
+            const slots = done ? [] : [{ nzo_id: "1", filename: "One", status: "Downloading", mb: "1", mbleft: "1" }]
+            return { json: { queue: { version: "4.5.5", kbpersec: "0", slots } } }
+          },
+          "sabnzbd-2 GET /api": { status: 503 }
+        })
+      })
+      expect((yield* transfers.torrents()).torrents).toMatchObject([{ hash: "1" }])
+      done = true
+      yield* TestClock.adjust("1 second")
+      expect((yield* transfers.jobHistory()).clients[0]?.jobs).toMatchObject([{ id: "1" }])
+      expect((yield* transfers.torrents()).torrents).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a job leaves processing for History on its own instance while another is silent", () =>
     Effect.gen(function*() {
       let done = false
