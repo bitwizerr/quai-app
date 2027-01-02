@@ -104,7 +104,7 @@ export const newActivity = (flow: Flow, subject: Pick<Subject, "key" | "title">,
 export interface Push {
   readonly _tag: "Start" | "Update" | "End"
   readonly activity: Activity
-  /** An end that leaves the screen at once, not after the flow's linger: a title deleted, an activity removed. */
+  /** An end that leaves the screen at once, not after the flow's linger: a title deleted, an activity removed or stale. */
   readonly deleted?: true
   /**
    * An update that only tells a download's progress: at another ten of percent than the last one
@@ -575,15 +575,19 @@ export const onTick = (state: EngineState, flows: ReadonlyArray<Flow>, now: numb
       changes.forget(activity, now)
       continue
     }
+    if (staleDownload(flow, step, activity, now)) {
+      changes.forget(activity, now, { deleted: true })
+      continue
+    }
     changes.record(tickChange(flow, step, activity, now))
   }
   return changes.result
 }
 
-const hasExpired = (flow: Flow, step: FlowStep, activity: Activity, now: number) => {
-  if (flow.expireAfterMinutes !== undefined && now - activity.lastEventAt >= minutes(flow.expireAfterMinutes)) {
-    return true
-  }
+const hasExpired = (flow: Flow, activity: Activity, now: number) =>
+  flow.expireAfterMinutes !== undefined && now - activity.lastEventAt >= minutes(flow.expireAfterMinutes)
+
+const staleDownload = (flow: Flow, step: FlowStep, activity: Activity, now: number) => {
   // A client can keep reporting the same progress forever. A missed import or a title
   // the media server never matches mustn't leave the download on screen forever either.
   if (flow.subject !== "media" || now - activity.movedAt < minutes(24 * 60)) return false
@@ -597,7 +601,7 @@ const hasStalled = (flow: Flow, step: FlowStep, activity: Activity, now: number)
   now - activity.movedAt >= minutes(flow.stalledAfterMinutes)
 
 const tickChange = (flow: Flow, step: FlowStep, activity: Activity, now: number): Change | null => {
-  if (hasExpired(flow, step, activity, now)) {
+  if (hasExpired(flow, activity, now)) {
     return { activity: withPushRecorded({ ...activity, endedAt: now }, now), push: "End" }
   }
   // Turning grey goes at once; what the throttle held back goes once its time is over.

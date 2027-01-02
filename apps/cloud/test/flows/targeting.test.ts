@@ -66,6 +66,14 @@ describe("what an iPhone gets of its own flow", () => {
     expect(end._tag === "End" && end.dismissAt).toBe(1_000 + 15 * 60_000)
   })
 
+  it("a stale download leaves at once without the checkmark of a completed step", () => {
+    for (const tone of ["active", "stalled"] as const) {
+      const expired = { ...push("End", { stepIndex: 1, endedAt: 1000, tone }), deleted: true as const }
+      const end = deliveryFor(expired, download, { ...fresh, channel: "ch" }, 1000)
+      expect(end).toMatchObject({ _tag: "End", dismissAt: 1000, content: { step: 1, tone } })
+    }
+  })
+
   it("a title deleted: off the screen at once", () => {
     const end = deliveryFor({ ...push("End", { endedAt: 1_000 }), deleted: true }, download, {
       pushToStartToken: "pts",

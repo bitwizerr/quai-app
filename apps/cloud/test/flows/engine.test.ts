@@ -347,6 +347,8 @@ describe("download flow", () => {
       const expired = onTick(waiting, flows, day)
       expect(expired.pushes.map((push) => push._tag)).toEqual(["End"])
       expect(expired.pushes[0]?.activity.tone).not.toBe("done")
+      expect(expired.pushes[0]?.deleted).toBe(true)
+      expect(expired.state.activities.size).toBe(0)
       expect(onTick(expired.state, flows, day + 1).pushes).toEqual([])
       expect(onTick(expired.state, flows, day + 15 * 60_000).state.activities.size).toBe(0)
     }
@@ -373,8 +375,6 @@ describe("download flow", () => {
       const ended = yield* engine.tick()
       expect(ended).toHaveLength(backlog.length)
       expect(ended.every((push) => push._tag === "End" && push.activity.tone !== "done")).toBe(true)
-      yield* TestClock.adjust("15 minutes")
-      yield* engine.tick()
       expect([...(yield* engine.snapshot).activities.values()].map((activity) => activity.subjectKey)).toEqual([
         dune.key
       ])

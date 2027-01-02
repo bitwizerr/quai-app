@@ -159,8 +159,10 @@ export const deliveryFor = (push: Push, flow: Flow, target: DeliveryTarget, now:
     return startDelivery(startToken, attributesFor(flow, push.activity), content)
   }
   if (push._tag === "End") {
-    const dismissAt = push.deleted === true ? now : now + flow.lingerMinutes * 60_000
-    return endDelivery(target.channel, content ?? lastStepDone(flow), dismissAt)
+    const last = content ?? lastStepDone(flow)
+    // A stale or removed activity leaves immediately, without the checkmark of a successful download.
+    if (push.deleted) return endDelivery(target.channel, { ...last, tone: push.activity.tone }, now)
+    return endDelivery(target.channel, last, now + flow.lingerMinutes * 60_000)
   }
   if (content === null) return noDelivery
   if (target.channel !== null) return { _tag: "Update", channel: target.channel, content }
