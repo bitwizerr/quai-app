@@ -211,15 +211,15 @@ export class Transfers extends Context.Service<Transfers, {
         Effect.gen(function*() {
           const priority = client.priority
           const level = priority?.levels.find(({ name }) => name === change.to)
-          const refused = () => failed(say("transfers.cannotChangePriority"))
           if (
             !priority || !level || change.job.instance !== client.id || job.jobPriority !== change.from ||
             change.from === change.to
           ) {
-            return yield* Effect.fail(refused())
+            return yield* Effect.fail(failed(say("transfers.cannotChangePriority")))
           }
-          const answer = yield* reads.write(priority.call(job.hash, level.value), refused)
-          if (!priority.accepted(answer)) return yield* Effect.fail(refused())
+          const answer = yield* reads.write(priority.call(job.hash, level.value), failed)
+          const refusal = priority.refusal(answer)
+          if (refusal !== undefined) return yield* Effect.fail(failed(refusal))
         })
 
       const act = (change: TransferAction) =>

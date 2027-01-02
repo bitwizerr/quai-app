@@ -113,8 +113,8 @@ const ListedOfQueue = readAs(Queue, Schema.Array(ListedTorrent), ({ queue }) => 
     const queued = !job.paused && (slot.status === "Queued" || (slot !== active && active !== undefined))
     return listedJob({
       ...job,
-      // Changing a paused job's priority can resume it. A comma would name more than one job.
-      jobPriority: !job.paused && (slot.status === "Downloading" || slot.status === "Queued") &&
+      // Only an individually paused job could resume. A comma would name more than one job.
+      jobPriority: (slot.status === "Downloading" || slot.status === "Queued") &&
           /^SABnzbd_nzo_\w+$/.test(slot.nzo_id)
         ? levels.find((level) => level.name === priority)?.name
         : undefined,
@@ -243,8 +243,10 @@ export const sabnzbdClient = {
     levels,
     call: (hash, value) => queueCall("priority", [hash], `&value2=${value}`),
     // Position 0 is the front of the queue. A missing job returns -1, even on HTTP 200.
-    accepted: (body) =>
+    refusal: (body) =>
       Option.exists(readJson(Schema.Struct({ position: Schema.Int }), body), ({ position }) => position >= 0)
+        ? undefined
+        : say("sabnzbd.refused")
   },
   pausing: {
     pause: (ids) => [queueCall("pause", ids)],

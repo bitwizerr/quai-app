@@ -51,7 +51,6 @@ const Group = Schema.Struct({
   /** `PAUSED`, `QUEUED`, `DOWNLOADING`; then `PP_QUEUED`, `UNPACKING`… once it has all of it. */
   Status: Schema.String,
   MaxPriority: Schema.optional(Schema.Unknown),
-  MinPriority: Schema.optional(Schema.Unknown),
   /** Per thousand, only meaningful during post-processing. */
   PostStageProgress: Schema.optional(Schema.Unknown),
   FileSizeLo: Schema.Number,
@@ -130,7 +129,7 @@ const listedGroup = (job: Group) => {
   return listedJob({
     hash: String(job.NZBID),
     jobPriority: ["DOWNLOADING", "QUEUED", "PAUSED"].includes(job.Status) &&
-        Number.isSafeInteger(job.NZBID) && job.NZBID > 0 && job.MinPriority === job.MaxPriority
+        Number.isSafeInteger(job.NZBID) && job.NZBID > 0
       ? levels.find((level) => level.value === job.MaxPriority)?.name
       : undefined,
     name: job.NZBName,
@@ -209,7 +208,7 @@ export const nzbgetClient = {
   priority: {
     levels,
     call: (hash, value) => queueCall("GroupSetPriority", [hash], String(value)),
-    accepted: (body) => Option.isSome(readJson(answer(Schema.Literal(true)), body))
+    refusal: (body) => Option.isSome(readJson(answer(Schema.Literal(true)), body)) ? undefined : say("nzbget.refused")
   },
   pausing: {
     pause: (ids) => [queueCall("GroupPause", ids)],

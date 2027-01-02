@@ -242,7 +242,7 @@ export interface DownloadClient {
   readonly priority?: {
     readonly levels: ReadonlyArray<{ readonly name: JobPriority; readonly value: number }>
     readonly call: (hash: string, value: number) => CallRequest
-    readonly accepted: (body: string) => boolean
+    readonly refusal: (body: string) => string | undefined
   }
   /** Pausing torrents and resuming them, from Transfers; their hashes as the client listed them. */
   readonly pausing: {

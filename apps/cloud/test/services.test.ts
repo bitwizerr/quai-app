@@ -1417,6 +1417,41 @@ describe("POST /api/transfers/priority", () => {
       expect(Exit.isFailure(yield* Effect.exit(transfers.setJobPriority({ payload })))).toBe(true)
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("a paused queue still allows priority and passes on what the client refused", () =>
+    Effect.gen(function*() {
+      const paused = { queue: { ...queue("Normal").queue, paused: true } }
+      const { transfers, home } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => ({ json: path.includes("mode=history") ? empty : paused }),
+          "sabnzbd POST /api": { status: 403, body: "Access denied" }
+        })
+      })
+      expect((yield* transfers.torrents()).torrents[0]).toMatchObject({
+        state: "paused",
+        priority: { current: "normal" }
+      })
+      expect(yield* Effect.flip(transfers.setJobPriority({ payload: change }))).toMatchObject({
+        message: "Access denied"
+      })
+      expect(home.calls.filter((call) => call.method === "POST").map((call) => call.path)).toEqual([
+        "/api?mode=queue&name=priority&value=SABnzbd_nzo_upeyb_xo&value2=1&output=json"
+      ])
+    }).pipe(Effect.provide(TestApp)))
+
+  it.effect("a priority write keeps the reason Quai Home could not reach the client", () =>
+    Effect.gen(function*() {
+      const { transfers } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => ({ json: path.includes("mode=history") ? empty : queue("Normal") }),
+          "sabnzbd POST /api": { failed: "Connection timed out" }
+        })
+      })
+      const refused = yield* Effect.flip(transfers.setJobPriority({ payload: change }))
+      expect(refused).toMatchObject({ message: "Quai Home: Connection timed out" })
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("an unavailable processing list, a refused write and an offline Home cannot report success", () =>
     Effect.gen(function*() {
       let unavailable = true
