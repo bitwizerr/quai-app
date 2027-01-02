@@ -168,6 +168,8 @@ export class Transfers extends Context.Service<Transfers, {
             return { client, answer: Option.some(jobs), missing: { id: client.id, name: client.name } }
           }
           const jobs = new Map(answer.value.map((job) => [job.hash.toLowerCase(), job]))
+          // Once processing ends, a kept queue mustn't offer actions on the same job again.
+          if (after.value.some((job) => jobs.has(job.hash.toLowerCase()))) yield* reads.forget(client.id)
           for (const job of after.value) jobs.set(job.hash.toLowerCase(), job)
           return { client, answer: Option.some([...jobs.values()]) }
         })

@@ -1310,6 +1310,32 @@ describe("POST /api/transfers/priority", () => {
       }])
     }).pipe(Effect.provide(TestApp)))
 
+  it.effect("priority cannot reappear from a cached queue after a job leaves processing", () =>
+    Effect.gen(function*() {
+      let stage = "queue"
+      const { transfers } = yield* phoneOn({
+        services: ["sabnzbd"],
+        answer: recordedHome({
+          "sabnzbd GET /api": ({ path }) => {
+            if (path.includes("mode=history")) {
+              const slots = stage === "processing" ? [{ nzo_id: sab.hash, name: "One", status: "Moving" }] : []
+              return { json: { history: { slots } } }
+            }
+            return { json: stage === "queue" ? queue("Normal") : { queue: { ...queue("Normal").queue, slots: [] } } }
+          }
+        })
+      })
+      expect((yield* transfers.torrents()).torrents[0]?.priority?.current).toBe("normal")
+      stage = "processing"
+      yield* TestClock.adjust("1 second")
+      const processing = (yield* transfers.torrents()).torrents
+      expect(processing).toMatchObject([{ jobStage: "moving" }])
+      expect(processing[0]?.priority).toBeUndefined()
+      stage = "finished"
+      yield* TestClock.adjust("1 second")
+      expect((yield* transfers.torrents()).torrents).toEqual([])
+    }).pipe(Effect.provide(TestApp)))
+
   it.effect("a second reader changed the priority or the job moved to processing since the list was read", () =>
     Effect.gen(function*() {
       let priority = "Normal"
