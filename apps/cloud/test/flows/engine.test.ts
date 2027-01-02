@@ -179,9 +179,33 @@ describe("download flow", () => {
       expect(yield* engine.handle(ev.added())).toEqual([])
       expect(yield* engine.handle(ev.grabbed())).toEqual([])
       expect((yield* engine.snapshot).activities.size).toBe(1)
+      expect([...(yield* engine.snapshot).activities.values()][0]!.imported).toBe(true)
       // Available alone, for an unknown title, starts nothing.
       expect(yield* engine.handle(ev.available({ ...dune, key: "movie:tmdb:2" }))).toEqual([])
     })))
+
+  it("a flow going straight from grab to availability still records the import, until a new download", () => {
+    const flows = [{ ...download, steps: [download.steps[1]!, download.steps[3]!] }]
+    const grabbed = onEvent(emptyState, flows, ev.grabbed(), 0).state
+    const lookup = { _tag: "Movie" as const, tmdbId: 1, title: dune.title }
+    const imported = onEvent(
+      grabbed,
+      flows,
+      ev.imported({ kind: "media", key: dune.key, title: dune.title, mediaType: "movie", lookup }),
+      1000
+    )
+    expect(imported.pushes).toEqual([])
+    expect([...imported.state.activities.values()][0]).toMatchObject({ stepIndex: 0, imported: true, lookup })
+    const replay = onEvent(imported.state, flows, ev.grabbed(), 2000)
+    expect(replay.pushes).toEqual([])
+    expect([...replay.state.activities.values()][0]!.imported).toBe(true)
+    const removed = onEvent(replay.state, flows, { type: "download.removed", downloadId: "abc" }, 62000)
+    expect(removed.pushes).toEqual([])
+    expect(tags(onEvent(removed.state, flows, ev.available(), 63000).pushes)).toEqual(["End:1"])
+    const next = onEvent(replay.state, flows, ev.grabbed("other"), 3000)
+    expect(next.pushes[0]!.activity).toMatchObject({ stepIndex: 0, imported: false, downloadId: "other" })
+    expect(onEvent(emptyState, flows, ev.imported(), 4000).state.activities.size).toBe(0)
+  })
 
   it.effect("a season pack imported one episode at a time keeps its title and waits for every episode", () =>
     run(Effect.gen(function*() {

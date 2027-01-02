@@ -10,7 +10,7 @@ import {
 } from "@quai/api"
 import type { HomeOffline } from "@quai/api"
 import { Clock, Effect, Option, Schema } from "effect"
-import type { Activity } from "../flows/Engine.ts"
+import { type Activity, awaitsAvailability } from "../flows/Engine.ts"
 import { type FlowEvent, lookupIds, type MediaLookup } from "../flows/Events.ts"
 
 /** A lookup of a series' episodes: what a media server is asked which of them it has a file of. */
@@ -261,7 +261,8 @@ export const matchTitle = (titles: ReadonlyArray<ServerTitle>, lookup: MediaLook
 /** Whether the server has a file of every episode of the lookup. */
 export const hasEpisodes = (onServer: ReadonlyArray<EpisodeOnServer>, lookup: EpisodesLookup) => {
   const present = new Set(onServer.map((episode) => `${episode.season}:${episode.episode}`))
-  return lookup.episodes.every((episode) => present.has(`${episode.season}:${episode.episode}`))
+  return lookup.episodes.length > 0 &&
+    lookup.episodes.every((episode) => present.has(`${episode.season}:${episode.episode}`))
 }
 
 /** The players the home's media servers know, a name several know once, in the servers' order. */
@@ -288,10 +289,7 @@ export const watchIds = (service: MediaServerService) => ({
 
 /** Running activities waiting for "Ready to watch", with a lookup to search the server by. */
 const awaitingAvailability = (context: WatchContext): ReadonlyArray<Activity> =>
-  runningWhere(context, (activity, flow) => {
-    const target = flow.steps.findIndex((step) => step.on === "media.available")
-    return activity.lookup !== null && target > activity.stepIndex
-  })
+  runningWhere(context, (activity, flow) => activity.lookup !== null && awaitsAvailability(flow, activity))
 
 const available = (activity: Activity): ReadonlyArray<FlowEvent> => [{
   type: "media.available",

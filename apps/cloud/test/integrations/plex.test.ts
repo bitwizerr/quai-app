@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { defaultAlertSettings, inLanguage } from "@quai/api"
-import type { Activity } from "@quai/domain/flows/Engine.ts"
+import { type Activity, emptyState, onEvent } from "@quai/domain/flows/Engine.ts"
 import { HomeReads } from "@quai/domain/home/HomeReads.ts"
 import { readBody, type WatchContext } from "@quai/domain/integrations/Integration.ts"
 import {
@@ -398,6 +398,46 @@ describe("Plex integration", () => {
       const events = yield* watcher.read({ watch: older!, status: 200, body: body("latest-movies") }, later)
       expect(events.map((event) => event.type)).toEqual(["media.available"])
       expect(watcher.watches(ctx([flow], []))).toEqual([])
+    }).pipe(Effect.provide(link)))
+
+  it.effect("a single step on Imported can end on availability without a Ready to watch step", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* plex).watcher!
+      const steps = [{ ...download.steps[2]!, on: "media.imported" as const }]
+      const flows = [{ ...download, steps, endOn: "media.available" as const }]
+      const lookup = { _tag: "Movie" as const, tmdbId: 693134, title: "Dune" }
+      const subject = {
+        kind: "media" as const,
+        key: "movie:tmdb:693134",
+        title: "Dune",
+        mediaType: "movie" as const,
+        lookup
+      }
+      const { state } = onEvent(emptyState, flows, { type: "media.imported", subject }, 0)
+      const context = ctx(flows, [...state.activities.values()])
+      expect(watcher.watches(context)).toHaveLength(1)
+      const later = { ...context, now: 15000 }
+      const watch = watcher.watches(later).find((item) => item.id === watchIds.older("Movie", 100))!
+      const events = yield* watcher.read({ watch, status: 200, body: body("latest-movies") }, later)
+      expect(onEvent(state, flows, events[0]!, later.now).pushes.map((push) => push._tag)).toEqual(["End"])
+    }).pipe(Effect.provide(link)))
+
+  it.effect("a series on an older page cannot confirm a download whose episodes are still unknown", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* plex).watcher!
+      const pack = activity({
+        imported: true,
+        subjectKey: "series:tvdb:407046",
+        lookup: { _tag: "Episodes", tvdbId: 407046, title: "Our House", episodes: [] }
+      })
+      const context = ctx([download], [pack])
+      watcher.watches(context)
+      const later = { ...context, now: 15000 }
+      const watch = watcher.watches(later).find((item) => item.id === watchIds.older("Episodes", 100))!
+      yield* watcher.read({ watch, status: 200, body: body("latest-shows") }, later)
+      const leaves = watcher.watches(later).find((item) => item.path.endsWith("/210/allLeaves"))!
+      const empty = JSON.stringify({ MediaContainer: { size: 0 } })
+      expect(yield* watcher.read({ watch: leaves, status: 200, body: empty }, later)).toEqual([])
     }).pipe(Effect.provide(link)))
 
   it.effect("one older page for several imports, paced across failures, keeping movies and series apart", () =>
