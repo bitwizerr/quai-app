@@ -18,7 +18,7 @@ struct WhatsNew {
     /// Add an item on top, in the same PR, with each feature worth opening the app for; never for a fix. One that
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
-        Novelty(
+        .init(
             id: "jobHistory",
             systemImage: "clock.arrow.circlepath",
             title: String(localized: "Usenet job history"),
@@ -431,9 +431,10 @@ struct WhatsNew {
     static let instancesHome = "3.61.0"
     /// The first Quai Home that can leave a deleted title in Seerr.
     static let keepInSeerrHome = "3.62.0"
+    /// The first Quai Home that lists completed and failed Usenet jobs.
+    static let jobHistoryHome = "3.64.0"
     /// The first Quai Home that lists Usenet jobs being processed.
     static let jobStagesHome = "3.63.0"
-    static let jobHistoryHome = "3.64.0"
 
     /// Whether a Quai Home on `version` has what came with `needed`. A build that isn't a release ("dev") has it all.
     static func home(_ version: String?, has needed: String?) -> Bool {
