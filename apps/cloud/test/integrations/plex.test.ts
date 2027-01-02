@@ -379,6 +379,87 @@ describe("Plex integration", () => {
       ])
     }).pipe(Effect.provide(link)))
 
+  it.effect("after import a movie outside the newest hundred is found without losing the latest watch", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* plex).watcher!
+      const lookup = { _tag: "Movie" as const, tmdbId: 693134, title: "Dune" }
+      const flow = {
+        ...download,
+        steps: download.steps.map((step) => step.id === "importing" ? { ...step, on: "media.imported" as const } : step)
+      }
+      const waiting = activity({ lookup })
+      const context = ctx([flow], [waiting])
+      const later = { ...context, now: 15_000 }
+      const [latest] = watcher.watches(context)
+      const watches = watcher.watches(later)
+      expect(watches).toContainEqual(latest)
+      const older = watches.find((watch) => watch.path.includes("Container-Start=100"))
+      expect(older).toBeDefined()
+      const events = yield* watcher.read({ watch: older!, status: 200, body: body("latest-movies") }, later)
+      expect(events.map((event) => event.type)).toEqual(["media.available"])
+      expect(watcher.watches(ctx([flow], []))).toEqual([])
+    }).pipe(Effect.provide(link)))
+
+  it.effect("one older page for several imports, paced across failures, keeping movies and series apart", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* plex).watcher!
+      const movie = activity({ imported: true, lookup: { _tag: "Movie", tmdbId: 693134, title: "Dune" } })
+      const pack = activity({
+        imported: true,
+        subjectKey: "series:tvdb:407046",
+        lookup: { _tag: "Episodes", tvdbId: 407046, title: "Our House", episodes: [{ season: 1, episode: 4 }] }
+      })
+      const at = (now: number) => ({ ...ctx([download], [movie, { ...movie, key: "other" }, pack]), now })
+      const older = (now: number) =>
+        watcher.watches(at(now)).filter((watch) => watch.path.includes("Container-Start=100"))
+      expect(older(0)).toEqual([])
+      expect(older(14999)).toEqual([])
+      const pages = older(15000)
+      expect(pages).toHaveLength(2)
+      const first = pages.find((watch) => watch.path.includes("type=1"))!
+      const shows = pages.find((watch) => watch.path.includes("type=2"))!
+      for (const status of [503, 200]) {
+        expect(yield* watcher.read({ watch: first, status, body: "unreadable" }, at(15000))).toEqual([])
+        expect(older(15000)).toContainEqual(first)
+      }
+      const Metadata = Array.from({ length: 100 }, (_, index) => ({ ratingKey: index, Guid: [{ id: "tmdb://1" }] }))
+      const full = JSON.stringify({ MediaContainer: { Metadata } })
+      expect(yield* watcher.read({ watch: first, status: 200, body: full }, at(15000))).toEqual([])
+      expect(yield* watcher.read({ watch: shows, status: 200, body: body("latest-shows") }, at(15000))).toEqual([])
+      const leaves = watcher.watches(at(15000)).find((watch) => watch.path.endsWith("/210/allLeaves"))!
+      const incomplete = JSON.stringify({ MediaContainer: { Metadata: [{ parentIndex: 1, index: 1 }] } })
+      expect(yield* watcher.read({ watch: leaves, status: 200, body: incomplete }, at(15000))).toEqual([])
+      expect(yield* watcher.read({ watch: leaves, status: 200, body: body("leaves-notre-maison") }, at(15000)))
+        .toHaveLength(1)
+      const next = (now: number) => watcher.watches(at(now)).find((watch) => watch.path.includes("Container-Start=200"))
+      expect(next(29999)).toBeUndefined()
+      const second = next(30000)!
+      expect(yield* watcher.read({ watch: first, status: 200, body: body("latest-movies") }, at(30000))).toEqual([])
+      expect(yield* watcher.read({ watch: second, status: 200, body: body("latest-movies") }, at(30000))).toHaveLength(
+        1
+      )
+      expect(older(329999)).toEqual([])
+      expect(older(330000)).toHaveLength(1)
+      expect(watcher.watches(ctx([download], []))).toEqual([])
+      expect(watcher.watches({ ...ctx([download], [{ ...movie, imported: false }]), now: 400000 })).toHaveLength(1)
+    }).pipe(Effect.provide(link)))
+
+  it.effect("a server repeating the same full page does not keep advancing the offset", () =>
+    Effect.gen(function*() {
+      const watcher = (yield* plex).watcher!
+      const lookup = { _tag: "Movie" as const, tmdbId: 693134, title: "Dune" }
+      const context = ctx([download], [activity({ lookup, imported: true })])
+      const at = (now: number) => ({ ...context, now })
+      watcher.watches(context)
+      const Metadata = Array.from({ length: 100 }, (_, index) => ({ ratingKey: index }))
+      const full = JSON.stringify({ MediaContainer: { Metadata } })
+      for (const now of [15_000, 30_000]) {
+        const watch = watcher.watches(at(now)).find((item) => item.id.includes(":older:"))!
+        expect(yield* watcher.read({ watch, status: 200, body: full }, at(now))).toEqual([])
+      }
+      expect(watcher.watches(at(45_000)).map((watch) => watch.id)).toEqual([watchIds.find("movie:tmdb:693134")])
+    }).pipe(Effect.provide(link)))
+
   it.effect("availability of episodes: the series among the latest, then its episodes once each has a file", () =>
     Effect.gen(function*() {
       const watcher = (yield* plex).watcher!

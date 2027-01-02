@@ -43,6 +43,8 @@ export interface Activity {
   readonly downloadId: string | null
   /** How to find the title in the media server, once a service told. */
   readonly lookup: MediaLookup | null
+  /** An import was reported, even when it shares the Downloaded step. */
+  readonly imported?: boolean
   /** What a playback is: where, whose, of what. Absent: any other activity, or one from before. */
   readonly playback?: PlaybackOf
   /** When the current step began. */
@@ -406,7 +408,10 @@ const onStepEvent = (state: EngineState, flows: ReadonlyArray<Flow>, event: Flow
   for (const flow of flows) {
     if (!followsSubject(flow, subject)) continue
     const currentActivity = activityToContinue(flow, changes.activityOf(flow, subject), subjectEvent)
-    changes.record(stepChange(flow, currentActivity, subjectEvent, now))
+    const change = stepChange(flow, currentActivity, subjectEvent, now)
+    if (change !== null && (event.type === "media.imported" || event.type === "media.grabbed")) {
+      changes.record({ ...change, activity: { ...change.activity, imported: event.type === "media.imported" } })
+    } else changes.record(change)
   }
   return changes.result
 }
@@ -549,7 +554,9 @@ export const onTick = (state: EngineState, flows: ReadonlyArray<Flow>, now: numb
       continue
     }
     const step = flow.steps[activity.stepIndex]
-    if (step === undefined) {
+    // Editing away the following steps can leave the current one last. End it without
+    // announcing a fresh import or a ready notification for a change in Settings.
+    if (step === undefined || endsAtStep(flow, activity.stepIndex)) {
       changes.forget(activity, now)
       continue
     }
