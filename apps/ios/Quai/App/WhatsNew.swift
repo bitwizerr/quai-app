@@ -18,7 +18,7 @@ struct WhatsNew {
     /// Add an item on top, in the same PR, with each feature worth opening the app for; never for a fix. One that
     /// changed `packages/domain` or `apps/home` too has `needsHome`, the release it ships in: the next minor.
     static let current = WhatsNew(novelties: [
-        Novelty(
+        .init(
             id: "jobPriority",
             systemImage: "arrow.up.arrow.down",
             title: String(localized: "Usenet job priority"),
